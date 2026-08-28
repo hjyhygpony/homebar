@@ -1,6 +1,8 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import Category, Source
+from .models import Category, Source, Template
 
 
 class IngredientBase(BaseModel):
@@ -140,3 +142,25 @@ class ShoppingListGroup(BaseModel):
 
 class ShoppingListResponse(BaseModel):
     groups: list[ShoppingListGroup]
+
+
+class MenuCreate(BaseModel):
+    name: str
+    template: Template
+    background_image_url: str | None = None
+    cocktail_ids: list[int] = []
+
+
+class MenuOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    template: Template
+    background_image_url: str | None
+    cocktail_ids: list[int]
+    created_at: datetime
+
+
+class MenuList(BaseModel):
+    items: list[MenuOut]

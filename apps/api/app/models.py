@@ -34,6 +34,13 @@ class Source(str, enum.Enum):
     diy = "diy"
 
 
+class Template(str, enum.Enum):
+    minimal = "minimal"
+    retro = "retro"
+    sketch = "sketch"
+    neon = "neon"
+
+
 class Ingredient(Base):
     __tablename__ = "ingredients"
 
@@ -98,3 +105,20 @@ class RecipeIngredient(Base):
 
     cocktail: Mapped["Cocktail"] = relationship(back_populates="ingredients")
     ingredient: Mapped["Ingredient"] = relationship()
+
+
+class Menu(Base):
+    __tablename__ = "menus"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    template: Mapped[Template] = mapped_column(
+        Enum(Template, native_enum=False, length=16)
+    )
+    background_image_url: Mapped[str | None] = mapped_column(
+        String(1024), nullable=True
+    )
+    cocktail_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

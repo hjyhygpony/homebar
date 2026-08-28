@@ -66,10 +66,10 @@ POST /api/cocktails body:
   - 按 8 类固定顺序分组，组内按 name 排序
   - include_optional=false 时排除 is_required=false 或 is_garnish=true 的项
 
-## 菜单（Ticket 3 实现）
+## 菜单
 Menu: { "id":1, "name":"周末酒单", "template":"retro", "background_image_url":null, "cocktail_ids":[1,2], "created_at":"..." }
 - GET /api/menus → { "items":[Menu] }
-- POST /api/menus body { name, template, background_image_url?, cocktail_ids } → Menu
+- POST /api/menus body { name, template, background_image_url?, cocktail_ids? } → Menu
 - GET /api/menus/{id} → Menu
 - DELETE /api/menus/{id} → 204
 
