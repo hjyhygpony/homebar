@@ -2,7 +2,7 @@
 
 ## 原则
 - 视觉闭环不依赖 PM 看像素（PM 模型不支持图片输入）。
-- 把“看”分派给有能力看的角色：Kimi（生成方自检）、Claude（可选第三方）、用户（审美终审）。
+- 把“看”分派给有能力看的角色：Kimi（生成方自检）、Claude（第三方）、用户（审美终审）。
 - PM 负责：客观视觉检查（可自动化）、代码/契约审查、把反馈翻译成可执行的修改要求。
 
 ## 四层闭环
@@ -15,21 +15,20 @@ Kimi 必须：
 4. 产出：最终截图 + 自检报告（看到什么 / 修了什么 / 哪些拿不准）
 
 ### L2 PM 客观检查（自动化，不需要看像素）
-用 Playwright + axe 跑：
-- 横向溢出 / 元素重叠 / 文本截断
-- 颜色对比度（WCAG AA）
-- 各路由 200、控制台无报错
-- 截图存基线，后续 ticket 做 pixel-diff 防回归
+- 脚本：apps/web/scripts/visual-check.mjs
+- 运行：npm run visual-check（默认 http://localhost:3000，可用 BASE_URL 覆盖）
+- 检查项：路由 200 / 控制台与页面错误 / 横向溢出 / axe(WCAG A+AA，含对比度) / 截图存档
+- 后续：基线截图 + pixel-diff 防回归
 
 ### L3 用户审美终审
 - 用户按短清单给结论：OK / 指出别扭点（用文字描述）
 - PM 把“别扭点”翻译成给 Kimi 的修改要求
 
-### L4 Claude 第三方视觉 review（可选）
-- Claude 有视觉、负责后端、立场中立，可看截图按同一张表打分
+### L4 Claude 第三方视觉 review（已启用）
+- Claude 有视觉、负责后端、立场中立，看截图按同一张表打分
 - 只出意见，不改前端；改动仍由 Kimi 执行
 
-## 视觉检查表（L1/L3 共用）
+## 视觉检查表（L1/L3/L4 共用）
 1. 布局：对齐、间距、留白是否干净，无错位 / 重叠
 2. 导航：入口齐全、当前高亮正确
 3. 表单 / 弹窗：可用、不溢出、状态清晰
@@ -38,7 +37,8 @@ Kimi 必须：
 6. 响应式：桌面 1440 与手机 390 宽都正常
 
 ## 落地清单
-- [x] docs/VISUAL-QA.md（本文件）
-- [ ] 前端 ticket 模板加入“L1 自检 + 自检报告”必做项
-- [ ] Playwright + axe 检查脚本（scripts/visual-check）
-- [ ] 决策：是否启用 L4 Claude 第三方视觉 review
+- [x] docs/VISUAL-QA.md
+- [x] 前端 ticket 模板加入 L1 自检必做项
+- [x] L2 Playwright + axe 脚本（scripts/visual-check.mjs）
+- [x] L4 Claude 第三方视觉 review 启用
+- [ ] 基线截图 + pixel-diff 防回归（后续）
