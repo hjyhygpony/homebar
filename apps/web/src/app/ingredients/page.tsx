@@ -117,7 +117,7 @@ export default function IngredientsPage() {
             if (value) setCategory(value);
           }}
         >
-          <SelectTrigger className="w-44">
+          <SelectTrigger className="w-44" aria-label="筛选分类">
             <SelectValue>
               {(value: string) =>
                 value === ALL_CATEGORIES
