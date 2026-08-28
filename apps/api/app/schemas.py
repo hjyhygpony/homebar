@@ -1,6 +1,6 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from .models import Category
+from .models import Category, Source
 
 
 class IngredientBase(BaseModel):
@@ -35,3 +35,108 @@ class MetaOut(BaseModel):
     categories: list[str]
     templates: list[str]
     units: list[str]
+
+
+class RecipeIngredientIn(BaseModel):
+    ingredient_id: int
+    amount: float | None = None
+    unit: str
+    is_required: bool = True
+    is_garnish: bool = False
+    note: str | None = None
+
+
+class CocktailBase(BaseModel):
+    name: str
+    sweet_sour: int = Field(ge=0, le=10)
+    richness: int = Field(ge=0, le=10)
+    alcohol_perception: int = Field(ge=0, le=10)
+    abv: float | None = Field(default=None, ge=0)
+    tags: list[str] = []
+    image_url: str | None = None
+    source: Source = Source.manual
+
+
+class CocktailCreate(CocktailBase):
+    method: str | None = None
+    glassware: str | None = None
+    garnish: str | None = None
+    steps: str | None = None
+    notes: str | None = None
+    ingredients: list[RecipeIngredientIn] = Field(min_length=1)
+
+
+class CocktailUpdate(BaseModel):
+    name: str | None = None
+    method: str | None = None
+    glassware: str | None = None
+    garnish: str | None = None
+    steps: str | None = None
+    sweet_sour: int | None = Field(default=None, ge=0, le=10)
+    richness: int | None = Field(default=None, ge=0, le=10)
+    alcohol_perception: int | None = Field(default=None, ge=0, le=10)
+    abv: float | None = Field(default=None, ge=0)
+    tags: list[str] | None = None
+    image_url: str | None = None
+    source: Source | None = None
+    notes: str | None = None
+    ingredients: list[RecipeIngredientIn] | None = Field(default=None, min_length=1)
+
+
+class CocktailSummary(BaseModel):
+    id: int
+    name: str
+    sweet_sour: int
+    richness: int
+    alcohol_perception: int
+    abv: float | None
+    source: Source
+    tags: list[str]
+    base_spirits: list[str]
+    image_url: str | None
+
+
+class RecipeIngredientOut(BaseModel):
+    ingredient_id: int
+    name: str
+    category: Category
+    amount: float | None
+    unit: str
+    is_required: bool
+    is_garnish: bool
+    note: str | None
+    in_stock: bool
+
+
+class CocktailDetail(CocktailSummary):
+    method: str | None
+    glassware: str | None
+    garnish: str | None
+    steps: str | None
+    notes: str | None
+    ingredients: list[RecipeIngredientOut]
+
+
+class CocktailList(BaseModel):
+    items: list[CocktailSummary]
+
+
+class ShoppingListRequest(BaseModel):
+    cocktail_ids: list[int]
+    include_optional: bool = True
+
+
+class ShoppingListItem(BaseModel):
+    ingredient_id: int
+    name: str
+    is_required: bool
+    is_garnish: bool
+
+
+class ShoppingListGroup(BaseModel):
+    category: Category
+    items: list[ShoppingListItem]
+
+
+class ShoppingListResponse(BaseModel):
+    groups: list[ShoppingListGroup]

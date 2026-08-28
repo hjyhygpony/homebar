@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import ingredients, meta
+from .routers import cocktails, ingredients, meta, shopping
 
 app = FastAPI(title="Homebar API")
 
@@ -15,3 +15,5 @@ app.add_middleware(
 
 app.include_router(ingredients.router, prefix="/api")
 app.include_router(meta.router, prefix="/api")
+app.include_router(cocktails.router, prefix="/api")
+app.include_router(shopping.router, prefix="/api")

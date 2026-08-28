@@ -50,12 +50,12 @@ RecipeIngredient:
 
 校验：
 - sweet_sour / richness / alcohol_perception ∈ [0,10]
-- abv ≥ 0
+- abv ≥ 0（可空，无酒精或未知时 null）
 - ingredients 至少 1 条
 - 每条 RecipeIngredient：unit 必填；amount 可空（空=定性量）
 
 POST /api/cocktails body:
-{ name, method?, glassware?, garnish?, steps?, sweet_sour, richness, alcohol_perception, abv, tags?, image_url?, source, notes?, ingredients:[{ ingredient_id, amount?, unit, is_required?, is_garnish?, note? }] }
+{ name, method?, glassware?, garnish?, steps?, sweet_sour, richness, alcohol_perception, abv?, tags?, image_url?, source, notes?, ingredients:[{ ingredient_id, amount?, unit, is_required?, is_garnish?, note? }] }
 
 ## 备货清单
 - POST /api/shopping-list

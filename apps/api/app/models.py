@@ -1,7 +1,19 @@
 import enum
+from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, Enum, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
@@ -17,6 +29,11 @@ class Category(str, enum.Enum):
     garnish_other = "garnish_other"
 
 
+class Source(str, enum.Enum):
+    manual = "manual"
+    diy = "diy"
+
+
 class Ingredient(Base):
     __tablename__ = "ingredients"
 
@@ -26,4 +43,58 @@ class Ingredient(Base):
         Enum(Category, native_enum=False, length=32), index=True
     )
     in_stock: Mapped[bool] = mapped_column(Boolean, default=False)
-    flavor_tags: Mapped[list] = mapped_column(JSON, default=list)
+    flavor_tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+
+class Cocktail(Base):
+    __tablename__ = "cocktails"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), index=True)
+    method: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    glassware: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    garnish: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    steps: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sweet_sour: Mapped[int] = mapped_column(Integer)
+    richness: Mapped[int] = mapped_column(Integer)
+    alcohol_perception: Mapped[int] = mapped_column(Integer)
+    abv: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    image_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    source: Mapped[Source] = mapped_column(
+        Enum(Source, native_enum=False, length=16), default=Source.manual
+    )
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    ingredients: Mapped[list["RecipeIngredient"]] = relationship(
+        back_populates="cocktail",
+        order_by="RecipeIngredient.position",
+        cascade="all, delete-orphan",
+    )
+
+
+class RecipeIngredient(Base):
+    __tablename__ = "recipe_ingredients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cocktail_id: Mapped[int] = mapped_column(
+        ForeignKey("cocktails.id", ondelete="CASCADE"), index=True
+    )
+    ingredient_id: Mapped[int] = mapped_column(
+        ForeignKey("ingredients.id"), index=True
+    )
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    unit: Mapped[str] = mapped_column(String(64))
+    is_required: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_garnish: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+    cocktail: Mapped["Cocktail"] = relationship(back_populates="ingredients")
+    ingredient: Mapped["Ingredient"] = relationship()
