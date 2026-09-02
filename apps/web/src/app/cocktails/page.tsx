@@ -12,6 +12,7 @@ import {
 import { listIngredients } from "@/lib/ingredients";
 import type {
   CocktailDetail,
+  CocktailFilters,
   CocktailPayload,
   CocktailSummary,
   Ingredient,
@@ -21,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { CocktailFormDialog } from "@/components/cocktails/cocktail-form-dialog";
 import { CocktailDetailDialog } from "@/components/cocktails/cocktail-detail-dialog";
 import { DeleteCocktailDialog } from "@/components/cocktails/delete-cocktail-dialog";
+import { CocktailQueryBar } from "@/components/cocktails/cocktail-query-bar";
+import { CocktailScatterView } from "@/components/cocktails/cocktail-scatter-view";
 
 const SOURCE_LABELS: Record<CocktailSummary["source"], string> = {
   manual: "手动",
@@ -30,6 +33,9 @@ const SOURCE_LABELS: Record<CocktailSummary["source"], string> = {
 export default function CocktailsPage() {
   const [items, setItems] = useState<CocktailSummary[]>([]);
   const [ingredientOptions, setIngredientOptions] = useState<Ingredient[]>([]);
+  const [baseSpiritOptions, setBaseSpiritOptions] = useState<string[]>([]);
+  const [filters, setFilters] = useState<CocktailFilters>({});
+  const [view, setView] = useState<"list" | "scatter">("list");
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
 
@@ -39,17 +45,17 @@ export default function CocktailsPage() {
   const [deleting, setDeleting] = useState<CocktailSummary | null>(null);
 
   const load = useCallback(() => {
-    return listCocktails()
+    return listCocktails(filters)
       .then((res) => {
         setItems(res.items);
         setError("");
       })
       .catch((err) => setError(err instanceof Error ? err.message : "加载失败"));
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
     let cancelled = false;
-    listCocktails()
+    listCocktails(filters)
       .then((res) => {
         if (!cancelled) {
           setItems(res.items);
@@ -62,6 +68,13 @@ export default function CocktailsPage() {
       .finally(() => {
         if (!cancelled) setLoaded(true);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [filters]);
+
+  useEffect(() => {
+    let cancelled = false;
     listIngredients()
       .then((res) => {
         if (!cancelled) setIngredientOptions(res.items);
@@ -69,10 +82,21 @@ export default function CocktailsPage() {
       .catch(() => {
         // 材料选项加载失败不阻塞列表；表单打开时会提示
       });
+    listIngredients({ category: "base_spirit" })
+      .then((res) => {
+        if (!cancelled) {
+          setBaseSpiritOptions(Array.from(new Set(res.items.map((item) => item.name))));
+        }
+      })
+      .catch(() => {
+        // 基酒选项加载失败不阻塞页面
+      });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const hasFilters = Object.values(filters).some((value) => value !== undefined);
 
   async function handleEdit(summary: CocktailSummary) {
     try {
@@ -112,26 +136,61 @@ export default function CocktailsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">酒单</h1>
-        <Button
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          新增酒
-        </Button>
+        <div className="flex items-center gap-2">
+          <div
+            className="flex items-center gap-1 rounded-lg border p-0.5"
+            role="group"
+            aria-label="视图切换"
+          >
+            {(
+              [
+                { key: "list", label: "列表" },
+                { key: "scatter", label: "坐标" },
+              ] as const
+            ).map((option) => (
+              <Button
+                key={option.key}
+                type="button"
+                size="sm"
+                variant={view === option.key ? "default" : "ghost"}
+                onClick={() => setView(option.key)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            onClick={() => {
+              setEditing(null);
+              setFormOpen(true);
+            }}
+          >
+            新增酒
+          </Button>
+        </div>
       </div>
+
+      <CocktailQueryBar
+        baseSpiritOptions={baseSpiritOptions}
+        ingredientOptions={ingredientOptions}
+        onFiltersChange={setFilters}
+      />
 
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
-      <div className="flex flex-col divide-y rounded-md border">
-        {loaded && items.length === 0 && !error ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            还没有酒，点击右上角「新增酒」录入第一杯。
-          </p>
-        ) : (
+      {view === "scatter" ? (
+        <CocktailScatterView items={items} loaded={loaded} onSelect={setDetailId} />
+      ) : (
+        <div className="flex flex-col divide-y rounded-md border">
+          {loaded && items.length === 0 && !error ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              {hasFilters
+                ? "没有符合筛选条件的酒，试试调整或重置筛选。"
+                : "还没有酒，点击右上角「新增酒」录入第一杯。"}
+            </p>
+          ) : (
           items.map((item) => (
             <div
               key={item.id}
@@ -181,8 +240,9 @@ export default function CocktailsPage() {
               </div>
             </div>
           ))
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {detailId !== null ? (
         <CocktailDetailDialog
