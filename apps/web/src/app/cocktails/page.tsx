@@ -30,6 +30,11 @@ const SOURCE_LABELS: Record<CocktailSummary["source"], string> = {
   diy: "DIY",
 };
 
+// key_ingredients 由 Ticket 2c-a（后端）提供；运行中后端未返回该字段时按空数组渲染
+function getKeyIngredients(item: CocktailSummary): string[] {
+  return item.key_ingredients ?? [];
+}
+
 export default function CocktailsPage() {
   const [items, setItems] = useState<CocktailSummary[]>([]);
   const [ingredientOptions, setIngredientOptions] = useState<Ingredient[]>([]);
@@ -191,7 +196,9 @@ export default function CocktailsPage() {
                 : "还没有酒，点击右上角「新增酒」录入第一杯。"}
             </p>
           ) : (
-          items.map((item) => (
+          items.map((item) => {
+            const keyIngredients = getKeyIngredients(item);
+            return (
             <div
               key={item.id}
               className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
@@ -221,6 +228,14 @@ export default function CocktailsPage() {
                   {item.alcohol_perception}
                   {item.abv != null ? ` · ABV ${item.abv}%` : ""}
                 </p>
+                {keyIngredients.length > 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {keyIngredients.slice(0, 4).join(" · ")}
+                    {keyIngredients.length > 4
+                      ? ` 等 ${keyIngredients.length - 4} 项`
+                      : ""}
+                  </p>
+                ) : null}
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <Button variant="ghost" size="sm" onClick={() => setDetailId(item.id)}>
@@ -239,7 +254,8 @@ export default function CocktailsPage() {
                 </Button>
               </div>
             </div>
-          ))
+            );
+          })
           )}
         </div>
       )}

@@ -41,7 +41,8 @@ export interface IngredientPayload {
 export interface CocktailSummary {
   id: number; name: string; sweet_sour: number; richness: number;
   alcohol_perception: number; abv: number | null; source: Source;
-  tags: string[]; base_spirits: string[]; image_url: string | null;
+  tags: string[]; base_spirits: string[]; key_ingredients: string[];
+  image_url: string | null;
 }
 export interface RecipeIngredientOut {
   ingredient_id: number; name: string; category: Category;

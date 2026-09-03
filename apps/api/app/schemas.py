@@ -95,6 +95,7 @@ class CocktailSummary(BaseModel):
     source: Source
     tags: list[str]
     base_spirits: list[str]
+    key_ingredients: list[str]
     image_url: str | None
 
 

@@ -30,8 +30,9 @@ Ingredient:
 ## 酒 Cocktails
 
 CocktailSummary:
-{ "id":1, "name":"桂花烤奶威士忌", "sweet_sour":6, "richness":7, "alcohol_perception":5, "abv":18.0, "source":"manual", "tags":[], "base_spirits":["威士忌"], "image_url":null }
+{ "id":1, "name":"桂花烤奶威士忌", "sweet_sour":6, "richness":7, "alcohol_perception":5, "abv":18.0, "source":"manual", "tags":[], "base_spirits":["威士忌"], "key_ingredients":["桂花蜜","牛奶"], "image_url":null }
 （base_spirits 由配方中 category=base_spirit 的材料名去重得到；无基酒则为 []）
+（key_ingredients 由配方中 is_required=true 且 is_garnish=false 且 category≠base_spirit 的材料按 position 排序取名得到；可为空数组）
 
 - GET /api/cocktails?q=&ingredient_id=&ingredient_filter=include|exclude&sweet_sour_min=&sweet_sour_max=&richness_min=&richness_max=&base_spirit=&alcohol_free=&source=
   → { "items":[CocktailSummary] }
@@ -77,4 +78,5 @@ Menu: { "id":1, "name":"周末酒单", "template":"retro", "background_image_url
 - GET /api/meta → { "categories":[...], "templates":[...], "units":[...] }
 
 ## 变更记录
+- v0.2（Ticket 2c 起）：CocktailSummary 增加 key_ingredients（关键材料名列表）。
 - v0.1（Ticket 2 起）：GET /api/cocktails 增加 alcohol_free；明确 base_spirit 为基酒材料名；补充校验规则与备货清单分组语义。

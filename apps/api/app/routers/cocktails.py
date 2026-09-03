@@ -29,6 +29,20 @@ def _base_spirits(cocktail: Cocktail) -> list[str]:
     return names
 
 
+def _key_ingredients(cocktail: Cocktail) -> list[str]:
+    names: list[str] = []
+    for ri in sorted(cocktail.ingredients, key=lambda ri: ri.position):
+        ing = ri.ingredient
+        if (
+            ing is not None
+            and ri.is_required
+            and not ri.is_garnish
+            and ing.category != Category.base_spirit
+        ):
+            names.append(ing.name)
+    return names
+
+
 def _summary(cocktail: Cocktail) -> dict:
     return {
         "id": cocktail.id,
@@ -40,6 +54,7 @@ def _summary(cocktail: Cocktail) -> dict:
         "source": cocktail.source,
         "tags": cocktail.tags,
         "base_spirits": _base_spirits(cocktail),
+        "key_ingredients": _key_ingredients(cocktail),
         "image_url": cocktail.image_url,
     }
 

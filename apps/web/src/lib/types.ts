@@ -53,6 +53,7 @@ export interface CocktailSummary {
   source: Source;
   tags: string[];
   base_spirits: string[];
+  key_ingredients: string[];
   image_url: string | null;
 }
 
