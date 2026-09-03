@@ -19,6 +19,17 @@ export async function getMenu(id: number): Promise<Menu> {
   return apiFetch<Menu>(`/api/menus/${id}`);
 }
 
+export async function updateMenu(
+  id: number,
+  patch: Partial<MenuPayload>,
+): Promise<Menu> {
+  return apiFetch<Menu>(`/api/menus/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+}
+
 export async function deleteMenu(id: number): Promise<void> {
   await apiFetch<void>(`/api/menus/${id}`, { method: "DELETE" });
 }

@@ -72,11 +72,13 @@ Menu: { "id":1, "name":"周末酒单", "template":"retro", "background_image_url
 - GET /api/menus → { "items":[Menu] }
 - POST /api/menus body { name, template, background_image_url?, cocktail_ids? } → Menu
 - GET /api/menus/{id} → Menu
+- PATCH /api/menus/{id} body { name?, template?, background_image_url?, cocktail_ids? } → Menu
 - DELETE /api/menus/{id} → 204
 
 ## 元数据
 - GET /api/meta → { "categories":[...], "templates":[...], "units":[...] }
 
 ## 变更记录
+- v0.3（Ticket 4 起）：菜单增加 PATCH /api/menus/{id} 更新接口。
 - v0.2（Ticket 2c 起）：CocktailSummary 增加 key_ingredients（关键材料名列表）。
 - v0.1（Ticket 2 起）：GET /api/cocktails 增加 alcohol_free；明确 base_spirit 为基酒材料名；补充校验规则与备货清单分组语义。

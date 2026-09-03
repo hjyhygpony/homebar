@@ -152,6 +152,13 @@ class MenuCreate(BaseModel):
     cocktail_ids: list[int] = []
 
 
+class MenuUpdate(BaseModel):
+    name: str | None = None
+    template: Template | None = None
+    background_image_url: str | None = None
+    cocktail_ids: list[int] | None = None
+
+
 class MenuOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
 from ..models import Menu
-from ..schemas import MenuCreate, MenuList, MenuOut
+from ..schemas import MenuCreate, MenuList, MenuOut, MenuUpdate
 
 router = APIRouter(prefix="/menus", tags=["menus"])
 
@@ -29,6 +29,22 @@ async def get_menu(menu_id: int, db: AsyncSession = Depends(get_db)):
     menu = await db.get(Menu, menu_id)
     if menu is None:
         raise HTTPException(status_code=404, detail="菜单不存在")
+    return menu
+
+
+@router.patch("/{menu_id}", response_model=MenuOut)
+async def update_menu(
+    menu_id: int, payload: MenuUpdate, db: AsyncSession = Depends(get_db)
+):
+    menu = await db.get(Menu, menu_id)
+    if menu is None:
+        raise HTTPException(status_code=404, detail="菜单不存在")
+
+    data = payload.model_dump(exclude_unset=True)
+    for key, value in data.items():
+        setattr(menu, key, value)
+    await db.commit()
+    await db.refresh(menu)
     return menu
 
 

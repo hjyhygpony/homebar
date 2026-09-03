@@ -116,6 +116,7 @@ getShoppingList(req: ShoppingListRequest): Promise<ShoppingListResponse>
 listMenus(): Promise<{ items: Menu[] }>
 createMenu(payload: MenuPayload): Promise<Menu>
 getMenu(id: number): Promise<Menu>
+updateMenu(id: number, patch: Partial<MenuPayload>): Promise<Menu>
 deleteMenu(id: number): Promise<void>
 
 // api.ts
