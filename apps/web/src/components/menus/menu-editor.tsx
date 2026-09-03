@@ -17,6 +17,7 @@ import {
   applyImageFilter,
   type MenuFilterKey,
 } from "./menu-background";
+import { MenuExportControls } from "./menu-export-controls";
 import { MenuPreview, TEMPLATE_LABELS } from "./menu-template-preview";
 
 const TEMPLATES: Template[] = ["minimal", "retro", "sketch", "neon"];
@@ -339,9 +340,15 @@ export function MenuEditor({
       </div>
 
       <div className="lg:sticky lg:top-6 lg:self-start">
-        <p className="mb-2 text-sm font-medium text-muted-foreground">
-          实时预览
-        </p>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">实时预览</p>
+          <MenuExportControls
+            name={name}
+            template={template}
+            cocktails={selectedCocktails}
+            backgroundImageUrl={bgUrl}
+          />
+        </div>
         <MenuPreview
           name={name}
           template={template}

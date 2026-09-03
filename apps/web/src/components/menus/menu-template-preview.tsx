@@ -12,30 +12,19 @@ import Image from "next/image";
 import type { CocktailSummary, Template } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import {
+  MENU_FONT_HAND,
+  MENU_FONT_SERIF,
+  ingredientLine,
+  spiritLine,
+} from "./menu-template-spec";
+
 export const TEMPLATE_LABELS: Record<Template, string> = {
   minimal: "极简",
   retro: "复古",
   sketch: "手绘",
   neon: "夜店霓虹",
 };
-
-const SERIF_FONT = 'Georgia, "Times New Roman", "Songti SC", "SimSun", serif';
-const HAND_FONT = '"Segoe Print", "Kaiti SC", "KaiTi", cursive';
-
-// 每杯酒至少显示 name；其余信息按模板取舍（详见各子组件注释）。
-function spiritLine(cocktail: CocktailSummary): string {
-  const parts =
-    cocktail.base_spirits.length > 0 ? [...cocktail.base_spirits] : ["无酒精"];
-  if (cocktail.abv != null) parts.push(`${cocktail.abv}%`);
-  return parts.join(" · ");
-}
-
-function ingredientLine(cocktail: CocktailSummary): string {
-  if (cocktail.key_ingredients.length > 0) {
-    return cocktail.key_ingredients.join(" · ");
-  }
-  return spiritLine(cocktail);
-}
 
 interface TemplateBodyProps {
   name: string;
@@ -86,7 +75,7 @@ function RetroBody({ name, cocktails }: TemplateBodyProps) {
   return (
     <div
       className="flex h-full flex-col p-[4cqw]"
-      style={{ fontFamily: SERIF_FONT }}
+      style={{ fontFamily: MENU_FONT_SERIF }}
     >
       <div className="flex h-full flex-col border-[0.9cqw] border-double border-[#8a6a3b] px-[6cqw] py-[9cqw] text-[#46351c]">
         <p className="text-center text-[3cqw] tracking-[0.4em] text-[#a4834f]">
@@ -130,7 +119,7 @@ function SketchBody({ name, cocktails }: TemplateBodyProps) {
   return (
     <div
       className="flex h-full flex-col p-[4cqw]"
-      style={{ fontFamily: HAND_FONT }}
+      style={{ fontFamily: MENU_FONT_HAND }}
     >
       <div className="flex h-full flex-col rounded-[4cqw] border-[0.5cqw] border-dashed border-[#9a9186] px-[6cqw] py-[8cqw] text-[#3f3a33]">
         <h2 className="text-center text-[6.2cqw] underline decoration-wavy decoration-[#c9a86a] underline-offset-[2.5cqw]">

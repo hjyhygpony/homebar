@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DeleteMenuDialog } from "@/components/menus/delete-menu-dialog";
 import { MenuEditor } from "@/components/menus/menu-editor";
+import { MenuExportControls } from "@/components/menus/menu-export-controls";
 import { MenuPreview, TEMPLATE_LABELS } from "@/components/menus/menu-template-preview";
 
 type Mode =
@@ -162,6 +163,13 @@ export default function MenusPage() {
           cocktails={resolveMenuCocktails(menu)}
           backgroundImageUrl={menu.background_image_url}
           className="mx-auto w-full max-w-[400px] rounded-lg border shadow-sm"
+        />
+        <MenuExportControls
+          name={menu.name}
+          template={menu.template}
+          cocktails={resolveMenuCocktails(menu)}
+          backgroundImageUrl={menu.background_image_url}
+          className="justify-center"
         />
         <DeleteMenuDialog
           menu={deleting}
