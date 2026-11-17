@@ -25,8 +25,8 @@
 
 ## 3. 分工
 - Codex：PM，维护本 spec + 术语表 + ADR，拆 ticket，验收，合并
-- Kimi Code CLI：apps/web 前端实现与视觉
-- Claude：apps/api 后端实现
+- Claude：全栈实现（apps/api 后端 + apps/web 前端与数据层）
+- Kimi：已停用（v0 验收后评估：前端成本/速度不划算，前端统一交 Claude）
 
 ## 4. 数据模型
 
