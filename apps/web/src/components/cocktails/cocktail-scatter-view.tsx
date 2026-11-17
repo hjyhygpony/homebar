@@ -152,13 +152,6 @@ export function CocktailScatterView({ items, loaded, onSelect }: CocktailScatter
     };
   });
 
-  // hover 的点最后绘制，避免被压住
-  const orderedPoints =
-    hoveredId === null
-      ? points
-      : [...points].sort(
-          (a, b) => Number(a.item.id === hoveredId) - Number(b.item.id === hoveredId),
-        );
   const hoveredPoint = points.find((point) => point.item.id === hoveredId) ?? null;
 
   const legendGradient = `linear-gradient(to right, ${alcoholColor(0)}, ${alcoholColor(5)}, ${alcoholColor(10)})`;
@@ -300,8 +293,9 @@ export function CocktailScatterView({ items, loaded, onSelect }: CocktailScatter
             {AXIS_LABELS[yKey]}
           </text>
 
-          {/* 数据点 */}
-          {orderedPoints.map(({ item, cx, cy, r }) => {
+          {/* 数据点：始终按 items 原数组顺序渲染，绝不因 hover 重排 DOM。
+              否则快速点击时 mousedown/mouseup 之间节点被移动，浏览器会丢掉 click。 */}
+          {points.map(({ item, cx, cy, r }) => {
             const hovered = item.id === hoveredId;
             return (
               <circle
@@ -331,6 +325,20 @@ export function CocktailScatterView({ items, loaded, onSelect }: CocktailScatter
               />
             );
           })}
+
+          {/* hover 高亮描边：用覆盖层保证置顶，但不移动原 DOM、不拦截点击 */}
+          {hoveredPoint ? (
+            <circle
+              cx={hoveredPoint.cx}
+              cy={hoveredPoint.cy}
+              r={hoveredPoint.r + 2}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              className="pointer-events-none text-foreground"
+              aria-hidden="true"
+            />
+          ) : null}
         </svg>
 
         {hoveredPoint ? (
