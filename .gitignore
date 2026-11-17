@@ -25,6 +25,7 @@ env/
 # RAG 知识库（版权：书籍 PDF 与向量索引不入库，仅本地构建）
 knowledge_base/
 books/
+电子书/
 rag/index/
 
 # 系统

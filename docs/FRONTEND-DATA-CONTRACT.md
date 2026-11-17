@@ -1,6 +1,6 @@
 # 前端数据层契约（Frontend Data Contract）
 
-- 状态：v1（W1 起生效）
+- 状态：v1（W1 起生效；v1-a 增加材料 abv / 酒 computed_abv）
 - 实现方：Claude（只动 apps/web/src/lib/**）
 - 消费方：Kimi（只动 apps/web/src/app/**、components/**）
 - 后端契约：docs/API.md
@@ -33,14 +33,17 @@ export type Template = "minimal" | "retro" | "sketch" | "neon";
 
 export interface Ingredient {
   id: number; name: string; category: Category; in_stock: boolean; flavor_tags: string[];
+  abv: number | null;
 }
 export interface IngredientPayload {
   name: string; category: Category; in_stock: boolean; flavor_tags?: string[];
+  abv?: number | null;
 }
 
 export interface CocktailSummary {
   id: number; name: string; sweet_sour: number; richness: number;
-  alcohol_perception: number; abv: number | null; source: Source;
+  alcohol_perception: number; abv: number | null; computed_abv: number | null;
+  source: Source;
   tags: string[]; base_spirits: string[]; key_ingredients: string[];
   image_url: string | null;
 }

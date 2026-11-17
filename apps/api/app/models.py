@@ -51,6 +51,7 @@ class Ingredient(Base):
     )
     in_stock: Mapped[bool] = mapped_column(Boolean, default=False)
     flavor_tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    abv: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Cocktail(Base):

@@ -110,21 +110,30 @@ export function CocktailDetailDialog({
               ))}
             </div>
 
-            <div className="grid grid-cols-4 gap-2 text-center">
-              {[
-                { label: "甜酸", value: detail.sweet_sour },
-                { label: "浓郁", value: detail.richness },
-                { label: "酒精感", value: detail.alcohol_perception },
-                {
-                  label: "ABV",
-                  value: detail.abv != null ? `${detail.abv}%` : "—",
-                },
-              ].map((item) => (
-                <div key={item.label} className="rounded-md border py-2">
-                  <div className="text-base font-semibold tabular-nums">{item.value}</div>
-                  <div className="text-xs text-muted-foreground">{item.label}</div>
-                </div>
-              ))}
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {[
+                  { label: "甜酸", value: detail.sweet_sour },
+                  { label: "浓郁", value: detail.richness },
+                  { label: "酒精感", value: detail.alcohol_perception },
+                  {
+                    label: "ABV",
+                    value: detail.abv != null ? `${detail.abv}%` : "—",
+                  },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-md border py-2">
+                    <div className="text-base font-semibold tabular-nums">{item.value}</div>
+                    <div className="text-xs text-muted-foreground">{item.label}</div>
+                  </div>
+                ))}
+              </div>
+              {detail.computed_abv != null ? (
+                <p className="text-xs text-muted-foreground">
+                  自动计算 ABV {detail.computed_abv}%
+                  {detail.abv != null ? `（手动填写 ${detail.abv}%）` : ""}
+                  ：按配方中 ml / g 用量估算，不含装饰与定性量。
+                </p>
+              ) : null}
             </div>
 
             {optionalFields.some((field) => field.value) ? (

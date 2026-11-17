@@ -34,6 +34,7 @@ export interface Ingredient {
   category: Category;
   in_stock: boolean;
   flavor_tags: string[];
+  abv: number | null;
 }
 
 export interface IngredientPayload {
@@ -41,6 +42,7 @@ export interface IngredientPayload {
   category: Category;
   in_stock: boolean;
   flavor_tags?: string[];
+  abv?: number | null;
 }
 
 export interface CocktailSummary {
@@ -50,6 +52,7 @@ export interface CocktailSummary {
   richness: number;
   alcohol_perception: number;
   abv: number | null;
+  computed_abv: number | null;
   source: Source;
   tags: string[];
   base_spirits: string[];

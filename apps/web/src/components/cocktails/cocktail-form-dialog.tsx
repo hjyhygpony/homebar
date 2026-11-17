@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type {
   CocktailDetail,
@@ -130,6 +130,25 @@ export function CocktailFormDialog({
     richness: [richness, setRichness],
     alcohol_perception: [alcoholPerception, setAlcoholPerception],
   };
+
+  // 与后端 computed_abv 规则一致：仅 ml / g 用量、非装饰参与，缺 abv 视为 0
+  const computedAbvPreview = useMemo(() => {
+    let total = 0;
+    let alcohol = 0;
+    for (const row of rows) {
+      if (row.ingredient_id === null || row.is_garnish) continue;
+      if (row.amount.trim() === "") continue;
+      const amount = Number(row.amount);
+      if (!Number.isFinite(amount)) continue;
+      if (row.unit.trim() !== "ml" && row.unit.trim() !== "g") continue;
+      total += amount;
+      const abv =
+        ingredientOptions.find((option) => option.id === row.ingredient_id)?.abv ?? null;
+      if (abv != null) alcohol += (amount * abv) / 100;
+    }
+    if (total === 0) return null;
+    return Math.round((alcohol / total) * 100 * 10) / 10;
+  }, [rows, ingredientOptions]);
 
   function updateRow(key: number, patch: Partial<IngredientRow>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -424,6 +443,11 @@ export function CocktailFormDialog({
             </div>
             <p className="text-xs text-muted-foreground">
               定性量（适量 / 补满 / 顶部 等）：数量留空，把描述写进单位。
+            </p>
+            <p className="text-xs text-muted-foreground" data-testid="computed-abv-preview">
+              {computedAbvPreview != null
+                ? `按配方自动计算 ABV ≈ ${computedAbvPreview}%（仅统计 ml / g 用量，不含装饰）`
+                : "按配方自动计算 ABV：暂无可计算用量"}
             </p>
           </div>
 

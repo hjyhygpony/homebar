@@ -142,6 +142,7 @@ export default function IngredientsPage() {
             <TableRow>
               <TableHead>名称</TableHead>
               <TableHead className="w-32">分类</TableHead>
+              <TableHead className="w-20">ABV</TableHead>
               <TableHead className="w-28">库存</TableHead>
               <TableHead className="w-36 text-right">操作</TableHead>
             </TableRow>
@@ -149,7 +150,7 @@ export default function IngredientsPage() {
           <TableBody>
             {items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                   没有符合条件的材料
                 </TableCell>
               </TableRow>
@@ -168,6 +169,9 @@ export default function IngredientsPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary">{CATEGORY_LABELS[item.category]}</Badge>
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {item.abv != null ? `${item.abv}%` : "—"}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

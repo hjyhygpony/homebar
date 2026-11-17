@@ -10,6 +10,7 @@ class IngredientBase(BaseModel):
     category: Category
     in_stock: bool = False
     flavor_tags: list[str] = []
+    abv: float | None = Field(default=None, ge=0, le=100)
 
 
 class IngredientCreate(IngredientBase):
@@ -21,6 +22,7 @@ class IngredientUpdate(BaseModel):
     category: Category | None = None
     in_stock: bool | None = None
     flavor_tags: list[str] | None = None
+    abv: float | None = Field(default=None, ge=0, le=100)
 
 
 class IngredientOut(IngredientBase):
@@ -92,6 +94,7 @@ class CocktailSummary(BaseModel):
     richness: int
     alcohol_perception: int
     abv: float | None
+    computed_abv: float | None
     source: Source
     tags: list[str]
     base_spirits: list[str]

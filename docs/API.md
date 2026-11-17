@@ -19,20 +19,23 @@
 ## 材料 Ingredients
 
 Ingredient:
-{ "id": 1, "name": "白朗姆", "category": "base_spirit", "in_stock": true, "flavor_tags": ["甜","香草"] }
+{ "id": 1, "name": "白朗姆", "category": "base_spirit", "in_stock": true, "flavor_tags": ["甜","香草"], "abv": 40 }
 
 - GET /api/ingredients?q=&category=&in_stock= → { "items": [Ingredient] }
-- POST /api/ingredients  body { name, category, in_stock, flavor_tags? } → Ingredient
+- POST /api/ingredients  body { name, category, in_stock, flavor_tags?, abv? } → Ingredient
 - GET /api/ingredients/{id} → Ingredient
 - PATCH /api/ingredients/{id} → Ingredient
 - DELETE /api/ingredients/{id} → 204
 
+- abv：材料酒精度，百分比 0–100，可空（null = 未知 / 非酒精）。
+
 ## 酒 Cocktails
 
 CocktailSummary:
-{ "id":1, "name":"桂花烤奶威士忌", "sweet_sour":6, "richness":7, "alcohol_perception":5, "abv":18.0, "source":"manual", "tags":[], "base_spirits":["威士忌"], "key_ingredients":["桂花蜜","牛奶"], "image_url":null }
+{ "id":1, "name":"桂花烤奶威士忌", "sweet_sour":6, "richness":7, "alcohol_perception":5, "abv":18.0, "computed_abv":18.5, "source":"manual", "tags":[], "base_spirits":["威士忌"], "key_ingredients":["桂花蜜","牛奶"], "image_url":null }
 （base_spirits 由配方中 category=base_spirit 的材料名去重得到；无基酒则为 []）
 （key_ingredients 由配方中 is_required=true 且 is_garnish=false 且 category≠base_spirit 的材料按 position 排序取名得到；可为空数组）
+（computed_abv 只读，后端按配方自动计算：Σ(amount×材料abv/100) / Σ(amount) × 100，保留 1 位小数；只统计 amount≠null、is_garnish=false、单位为 ml 或 g（1g≈1ml）的条目，材料 abv 为 null 视为 0；总量为 0 时为 null。手动 abv 作为覆盖值保留，两者互不影响。）
 
 - GET /api/cocktails?q=&ingredient_id=&ingredient_filter=include|exclude&sweet_sour_min=&sweet_sour_max=&richness_min=&richness_max=&base_spirit=&alcohol_free=&source=
   → { "items":[CocktailSummary] }
@@ -51,6 +54,7 @@ RecipeIngredient:
 
 校验：
 - sweet_sour / richness / alcohol_perception ∈ [0,10]
+- 材料 abv ∈ [0,100]（可空）
 - abv ≥ 0（可空，无酒精或未知时 null）
 - ingredients 至少 1 条
 - 每条 RecipeIngredient：unit 必填；amount 可空（空=定性量）
@@ -79,6 +83,7 @@ Menu: { "id":1, "name":"周末酒单", "template":"retro", "background_image_url
 - GET /api/meta → { "categories":[...], "templates":[...], "units":[...] }
 
 ## 变更记录
+- v1.0（Ticket v1-a 起）：Ingredient 增加 abv（0–100，可空）；CocktailSummary 增加只读 computed_abv（后端按配方计算）。
 - v0.3（Ticket 4 起）：菜单增加 PATCH /api/menus/{id} 更新接口。
 - v0.2（Ticket 2c 起）：CocktailSummary 增加 key_ingredients（关键材料名列表）。
 - v0.1（Ticket 2 起）：GET /api/cocktails 增加 alcohol_free；明确 base_spirit 为基酒材料名；补充校验规则与备货清单分组语义。

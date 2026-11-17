@@ -53,8 +53,10 @@ export function IngredientFormDialog({
   const [name, setName] = useState(initial?.name ?? "");
   const [category, setCategory] = useState<Category>(initial?.category ?? "base_spirit");
   const [inStock, setInStock] = useState(initial?.in_stock ?? true);
+  const [abv, setAbv] = useState(initial?.abv != null ? String(initial.abv) : "");
   const [tagsText, setTagsText] = useState(initial?.flavor_tags.join(", ") ?? "");
   const [nameError, setNameError] = useState("");
+  const [abvError, setAbvError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -63,6 +65,14 @@ export function IngredientFormDialog({
       setNameError("请输入材料名称");
       return;
     }
+    let abvValue: number | null = null;
+    if (abv.trim() !== "") {
+      abvValue = Number(abv);
+      if (!Number.isFinite(abvValue) || abvValue < 0 || abvValue > 100) {
+        setAbvError("ABV 需为 0–100 之间的数字，留空表示未知/非酒精");
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       await onSubmit({
@@ -70,6 +80,7 @@ export function IngredientFormDialog({
         category,
         in_stock: inStock,
         flavor_tags: parseTags(tagsText),
+        abv: abvValue,
       });
       onOpenChange(false);
     } finally {
@@ -117,6 +128,24 @@ export function IngredientFormDialog({
           <div className="flex items-center justify-between">
             <Label htmlFor="ingredient-in-stock">有库存</Label>
             <Switch id="ingredient-in-stock" checked={inStock} onCheckedChange={setInStock} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="ingredient-abv">酒精度 ABV %（可选）</Label>
+            <Input
+              id="ingredient-abv"
+              inputMode="decimal"
+              value={abv}
+              onChange={(event) => {
+                setAbv(event.target.value);
+                if (abvError) setAbvError("");
+              }}
+              placeholder="如 40"
+            />
+            {abvError ? (
+              <p className="text-sm text-destructive">{abvError}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">留空表示未知或非酒精。</p>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="ingredient-tags">风味标签（可选，逗号分隔）</Label>

@@ -43,6 +43,25 @@ def _key_ingredients(cocktail: Cocktail) -> list[str]:
     return names
 
 
+def _computed_abv(cocktail: Cocktail) -> float | None:
+    total = 0.0
+    alcohol = 0.0
+    has_abv = False
+    for ri in cocktail.ingredients:
+        if ri.amount is None or ri.is_garnish:
+            continue
+        if ri.unit not in ("ml", "g"):
+            continue
+        total += ri.amount
+        abv = ri.ingredient.abv if ri.ingredient is not None else None
+        if abv is not None:
+            has_abv = True
+            alcohol += ri.amount * abv / 100
+    if total == 0 or not has_abv:
+        return None
+    return round(alcohol / total * 100, 1)
+
+
 def _summary(cocktail: Cocktail) -> dict:
     return {
         "id": cocktail.id,
@@ -51,6 +70,7 @@ def _summary(cocktail: Cocktail) -> dict:
         "richness": cocktail.richness,
         "alcohol_perception": cocktail.alcohol_perception,
         "abv": cocktail.abv,
+        "computed_abv": _computed_abv(cocktail),
         "source": cocktail.source,
         "tags": cocktail.tags,
         "base_spirits": _base_spirits(cocktail),
@@ -81,6 +101,7 @@ def _detail(cocktail: Cocktail) -> dict:
             "in_stock": ri.ingredient.in_stock,
         }
         for ri in cocktail.ingredients
+        if ri.ingredient is not None
     ]
     return data
 
