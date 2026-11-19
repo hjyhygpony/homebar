@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/cocktails", label: "酒单" },
   { href: "/shopping-list", label: "备货清单" },
   { href: "/menus", label: "菜单" },
+  { href: "/diy", label: "DIY" },
 ];
 
 export function SiteNav() {

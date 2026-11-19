@@ -162,3 +162,25 @@ export interface Meta {
   templates: Template[];
   units: string[];
 }
+
+export interface FlavorNode {
+  id: number;
+  name: string;
+  name_zh: string | null;
+  category: string | null;
+  description: string | null;
+}
+
+export interface FlavorEdge {
+  id: number;
+  source_id: number;
+  target_id: number;
+  strength: number;
+  source_ref: string;
+  note: string | null;
+}
+
+export interface FlavorNeighbors {
+  nodes: FlavorNode[];
+  edges: FlavorEdge[];
+}

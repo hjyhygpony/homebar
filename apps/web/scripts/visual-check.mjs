@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const BASE_URL = (process.env.BASE_URL || "http://localhost:3000").replace(/\/$/, "");
-const ROUTES = ["/ingredients", "/cocktails", "/shopping-list", "/menus"];
+const ROUTES = ["/ingredients", "/cocktails", "/shopping-list", "/menus", "/diy"];
 const SHOT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "screenshots", "qa");
 
 const results = [];
