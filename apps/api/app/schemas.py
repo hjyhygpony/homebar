@@ -205,3 +205,19 @@ class FlavorEdgeOut(BaseModel):
 class FlavorNeighbors(BaseModel):
     nodes: list[FlavorNodeOut]
     edges: list[FlavorEdgeOut]
+
+
+class KnowledgeSearchRequest(BaseModel):
+    query: str
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class KnowledgeSearchItem(BaseModel):
+    book: str
+    chapter: str
+    content: str
+    score: float
+
+
+class KnowledgeSearchResponse(BaseModel):
+    items: list[KnowledgeSearchItem]

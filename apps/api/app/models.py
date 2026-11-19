@@ -152,3 +152,14 @@ class FlavorEdge(Base):
         String(255), default="The Flavor Thesaurus"
     )
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (UniqueConstraint("book", "chapter", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    book: Mapped[str] = mapped_column(String(255), index=True)
+    chapter: Mapped[str] = mapped_column(String(255), index=True)
+    content: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer, default=0)

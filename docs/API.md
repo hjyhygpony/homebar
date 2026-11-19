@@ -102,7 +102,22 @@ FlavorEdge:
 - name_zh：食材中文名（可空）；description / note：暂为 null
 - 边为无向关系，同一对节点只保留一条（source_id < target_id）；数据规模 99 节点 + 1089 关系（本地生成，来自 The Flavor Thesaurus）
 
+## 知识检索 Knowledge
+
+KnowledgeSearchItem:
+{ "book":"The Flavor Thesaurus", "chapter":"earthy", "content":"Mushroom & Beef See Beef & Mushroom. …", "score":5.74 }
+
+- POST /api/knowledge/search
+  body { "query": "Mushroom", "limit": 5 }
+  → { "items":[KnowledgeSearchItem] }
+  - query 必填（空串 → 400）
+  - limit 可选，默认 5，范围 1–20
+  - 中文查询：先按 FlavorNode.name_zh 精确匹配转成英文 name 再检索；匹配不到则原样检索
+  - score 为 FTS5 bm25 相关性分（越大越相关，做了取反与保留 2 位小数）
+  - 数据规模：6 本 EPUB（Cocktail Codex / Liquid Intelligence / The Bar Book / The Flavor Bible / The Flavor Thesaurus / On Food and Cooking）共 6633 个 chunk，FTS5 关键词检索（porter unicode61 分词，含英文词干）；向量语义检索留待 v1-d-2
+
 ## 变更记录
+- v1.2（Ticket v1-d 起）：新增知识检索 POST /api/knowledge/search（FTS5 关键词检索 + 中文名映射）。
 - v1.1（Ticket v1-b 起）：新增风味图谱 FlavorNode / FlavorEdge 及 /api/flavors/* 只读查询接口。
 - v1.0（Ticket v1-a 起）：Ingredient 增加 abv（0–100，可空）；CocktailSummary 增加只读 computed_abv（后端按配方计算）。
 - v0.3（Ticket 4 起）：菜单增加 PATCH /api/menus/{id} 更新接口。

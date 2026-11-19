@@ -20,6 +20,7 @@
 - src/lib/shopping.ts —— 备货清单
 - src/lib/menus.ts —— 菜单
 - src/lib/flavors.ts —— 风味图谱
+- src/lib/knowledge.ts —— 知识检索
 
 ## 类型（src/lib/types.ts）
 ```ts
@@ -108,6 +109,13 @@ export interface FlavorEdge {
 export interface FlavorNeighbors {
   nodes: FlavorNode[]; edges: FlavorEdge[];
 }
+
+export interface KnowledgeSearchItem {
+  book: string; chapter: string; content: string; score: number;
+}
+export interface KnowledgeSearchResponse {
+  items: KnowledgeSearchItem[];
+}
 ```
 
 ## 函数签名
@@ -142,4 +150,7 @@ getMeta(): Promise<Meta>
 listFlavorNodes(params?: { q?: string; category?: string }): Promise<{ items: FlavorNode[] }>
 getFlavorNode(id: number): Promise<FlavorNode>
 getFlavorNeighbors(id: number, depth?: 1 | 2): Promise<FlavorNeighbors>
+
+// knowledge.ts
+searchKnowledge(query: string, limit?: number): Promise<KnowledgeSearchResponse>
 ```
