@@ -42,6 +42,13 @@ class Template(str, enum.Enum):
     neon = "neon"
 
 
+class DiyTaskStatus(str, enum.Enum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
 class Ingredient(Base):
     __tablename__ = "ingredients"
 
@@ -163,3 +170,31 @@ class KnowledgeChunk(Base):
     chapter: Mapped[str] = mapped_column(String(255), index=True)
     content: Mapped[str] = mapped_column(Text)
     position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class DiyTask(Base):
+    __tablename__ = "diy_tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    prompt: Mapped[str] = mapped_column(Text)
+    center_node_id: Mapped[int | None] = mapped_column(
+        ForeignKey("flavor_nodes.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[DiyTaskStatus] = mapped_column(
+        Enum(DiyTaskStatus, native_enum=False, length=16),
+        default=DiyTaskStatus.queued,
+        index=True,
+    )
+    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    applied_cocktail_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cocktails.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

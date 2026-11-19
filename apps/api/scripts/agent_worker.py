@@ -1,0 +1,240 @@
+"""本机 agent worker：领取 DIY 任务，调 Claude Code 生成结构化配方。
+
+用法（从 apps/api）：
+    python scripts/agent_worker.py --once        # 处理一个任务后退出
+    python scripts/agent_worker.py --poll 3      # 每 3 秒轮询（默认）
+    python scripts/agent_worker.py --base-url http://127.0.0.1:8001
+
+依赖：claude CLI 已在 PATH 中，且已登录计费。
+"""
+import argparse
+import json
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+DEFAULT_BASE_URL = "http://127.0.0.1:8001"
+MAX_BUDGET_USD = "0.1"
+CLAUDE_TIMEOUT = 180
+
+RECIPE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "name": {"type": "string"},
+        "reasoning": {"type": "string"},
+        "ingredients": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "category": {"type": "string"},
+                    "amount": {"type": ["number", "null"]},
+                    "unit": {"type": "string"},
+                    "is_required": {"type": "boolean"},
+                    "is_garnish": {"type": "boolean"},
+                    "note": {"type": ["string", "null"]},
+                },
+                "required": [
+                    "name", "category", "amount", "unit",
+                    "is_required", "is_garnish", "note",
+                ],
+            },
+        },
+        "steps": {"type": "string"},
+        "sweet_sour": {"type": "integer"},
+        "richness": {"type": "integer"},
+        "alcohol_perception": {"type": "integer"},
+        "abv": {"type": ["number", "null"]},
+        "sources": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": [
+        "name", "reasoning", "ingredients", "steps",
+        "sweet_sour", "richness", "alcohol_perception", "abv", "sources",
+    ],
+}
+
+
+class ApiClient:
+    def __init__(self, base_url: str):
+        self.base_url = base_url.rstrip("/")
+
+    def request(self, method: str, path: str, body: dict | None = None) -> dict:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        req = urllib.request.Request(
+            self.base_url + path,
+            data=data,
+            method=method,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"API {method} {path} -> {e.code}: {detail}")
+
+
+def fetch_queued_task(api: ApiClient) -> dict | None:
+    res = api.request("GET", "/api/diy/tasks?status=queued&limit=1")
+    items = res.get("items", [])
+    return items[0] if items else None
+
+
+def patch_task(api: ApiClient, task_id: int, fields: dict) -> None:
+    api.request("PATCH", f"/api/diy/tasks/{task_id}", fields)
+
+
+def get_neighbors(api: ApiClient, center_node_id: int) -> list[dict]:
+    res = api.request(
+        "GET", f"/api/flavors/nodes/{center_node_id}/neighbors?depth=1"
+    )
+    nodes = res.get("nodes", [])
+    # 排除中心节点本身，上限 20
+    neighbors = [n for n in nodes if n["id"] != center_node_id][:20]
+    return neighbors
+
+
+def search_knowledge(api: ApiClient, query: str) -> list[dict]:
+    res = api.request("POST", "/api/knowledge/search", {"query": query, "limit": 3})
+    return res.get("items", [])
+
+
+def build_prompt(
+    user_prompt: str, neighbors: list[dict], rag_items: list[dict]
+) -> str:
+    lines = [
+        "你是调酒师助手。根据用户想法，生成一款结构化鸡尾酒配方。",
+        "",
+        f"用户想法：{user_prompt}",
+        "",
+    ]
+    if neighbors:
+        lines.append("风味起点相邻风味（供风味搭配参考）：")
+        for n in neighbors:
+            zh = n.get("name_zh") or n.get("name")
+            lines.append(f"- {zh}（{n.get('name')}）")
+        lines.append("")
+    if rag_items:
+        lines.append("参考书籍片段：")
+        for it in rag_items:
+            lines.append(f"- 【{it.get('book')} / {it.get('chapter')}】{it.get('content')}")
+        lines.append("")
+    lines += [
+        "要求：",
+        "- 材料 name 用食材英文名（如 Rum、Lime Juice）；category 取以下之一：",
+        "  base_spirit / liqueur / syrup / fruit_juice / dairy / soda / bitters / garnish_other",
+        "- sweet_sour / richness / alcohol_perception 为 0-10 整数，abv 为百分比数值或 null",
+        "- amount 为 null 表示定性量，此时 unit 写描述（如「适量」「补满」）",
+        "- sources 必须引用上面书籍片段或风味关系（写 book/chapter 或食材搭配）",
+        "- 只输出符合 schema 的 JSON，不要额外解释",
+    ]
+    return "\n".join(lines)
+
+
+def call_claude(prompt: str) -> tuple[dict, float | None]:
+    cmd = [
+        "claude", "-p", prompt,
+        "--output-format", "json",
+        "--json-schema", json.dumps(RECIPE_SCHEMA),
+        "--bare",
+        "--tools", "",
+        "--model", "sonnet",
+        "--no-session-persistence",
+        "--max-budget-usd", MAX_BUDGET_USD,
+    ]
+    proc = subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=CLAUDE_TIMEOUT,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"claude 调用失败: {proc.stderr.strip()[:500]}")
+    try:
+        out = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError(f"claude 输出不是合法 JSON: {proc.stdout[:300]}")
+    cost = out.get("total_cost_usd")
+    recipe = out.get("structured_output")
+    if recipe is None:
+        result = out.get("result")
+        recipe = json.loads(result) if isinstance(result, str) else result
+    if not isinstance(recipe, dict):
+        raise RuntimeError("claude 未返回结构化配方")
+    return recipe, cost
+
+
+def process_task(api: ApiClient, task: dict) -> None:
+    task_id = task["id"]
+    attempts = int(task.get("attempts", 0)) + 1
+    patch_task(api, task_id, {"status": "running", "attempts": attempts})
+    print(f"[task {task_id}] running (attempt {attempts})")
+
+    try:
+        neighbors: list[dict] = []
+        center = task.get("center_node_id")
+        if center:
+            neighbors = get_neighbors(api, center)
+        rag_items = search_knowledge(api, task.get("prompt", ""))
+        prompt = build_prompt(task.get("prompt", ""), neighbors, rag_items)
+        recipe, cost = call_claude(prompt)
+
+        patch_task(
+            api,
+            task_id,
+            {
+                "status": "done",
+                "result_json": json.dumps(recipe, ensure_ascii=False),
+                "cost_usd": cost,
+                "attempts": attempts,
+            },
+        )
+        print(f"[task {task_id}] done (cost ${cost})")
+    except Exception as exc:  # noqa: BLE001
+        patch_task(
+            api,
+            task_id,
+            {"status": "failed", "error": str(exc)[:2000], "attempts": attempts},
+        )
+        print(f"[task {task_id}] failed: {exc}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="DIY agent worker")
+    parser.add_argument("--once", action="store_true", help="处理一个任务后退出")
+    parser.add_argument("--poll", type=float, default=3.0, help="轮询间隔秒（默认 3）")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="API 地址")
+    args = parser.parse_args()
+
+    api = ApiClient(args.base_url)
+    print(f"worker 启动，API={args.base_url}，once={args.once}，poll={args.poll}s")
+
+    while True:
+        try:
+            task = fetch_queued_task(api)
+        except Exception as exc:  # noqa: BLE001
+            print(f"拉取任务失败: {exc}")
+            task = None
+
+        if task is None:
+            if args.once:
+                print("无待处理任务，退出")
+                return
+            time.sleep(args.poll)
+            continue
+
+        process_task(api, task)
+        if args.once:
+            return
+
+
+if __name__ == "__main__":
+    main()

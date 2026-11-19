@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { FlavorNodeComponent } from "@/components/diy/flavor-node";
 import { NodeDetailPanel } from "@/components/diy/node-detail-panel";
+import { DiyChatDialog } from "@/components/diy/diy-chat-dialog";
 import {
   categoryColor,
   computeFlavorLayout,
@@ -43,6 +44,8 @@ export default function DiyPage() {
   const [selected, setSelected] = useState<FlavorNode | null>(null);
   const [busy, setBusy] = useState(false);
   const [layoutVersion, setLayoutVersion] = useState(0);
+  const [chatNode, setChatNode] = useState<FlavorNode | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,10 +254,22 @@ export default function DiyPage() {
               node={selected}
               neighborCount={selectedNeighborCount}
               onClose={() => setSelected(null)}
+              onDiscuss={() => {
+                setChatNode(selected);
+                setChatOpen(true);
+              }}
             />
           ) : null}
         </div>
       </div>
+
+      {chatOpen ? (
+        <DiyChatDialog
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          centerNode={chatNode}
+        />
+      ) : null}
     </div>
   );
 }

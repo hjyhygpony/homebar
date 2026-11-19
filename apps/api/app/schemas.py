@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import Category, Source, Template
+from .models import Category, DiyTaskStatus, Source, Template
 
 
 class IngredientBase(BaseModel):
@@ -221,3 +221,36 @@ class KnowledgeSearchItem(BaseModel):
 
 class KnowledgeSearchResponse(BaseModel):
     items: list[KnowledgeSearchItem]
+
+
+class DiyTaskCreate(BaseModel):
+    prompt: str = Field(min_length=1)
+    center_node_id: int | None = None
+
+
+class DiyTaskUpdate(BaseModel):
+    status: DiyTaskStatus | None = None
+    result_json: str | None = None
+    error: str | None = None
+    cost_usd: float | None = None
+    attempts: int | None = None
+
+
+class DiyTaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    prompt: str
+    center_node_id: int | None
+    status: DiyTaskStatus
+    result_json: str | None
+    error: str | None
+    cost_usd: float | None
+    attempts: int
+    applied_cocktail_id: int | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DiyTaskList(BaseModel):
+    items: list[DiyTaskOut]

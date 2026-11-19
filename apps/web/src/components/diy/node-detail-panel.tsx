@@ -10,12 +10,14 @@ interface NodeDetailPanelProps {
   node: FlavorNode;
   neighborCount: number;
   onClose: () => void;
+  onDiscuss: () => void;
 }
 
 export function NodeDetailPanel({
   node,
   neighborCount,
   onClose,
+  onDiscuss,
 }: NodeDetailPanelProps) {
   const color = categoryColor(node.category);
   return (
@@ -53,8 +55,8 @@ export function NodeDetailPanel({
       <p className="mt-2 text-xs text-muted-foreground">
         来源 The Flavor Thesaurus
       </p>
-      <Button variant="outline" size="sm" className="mt-2 w-full" disabled>
-        和 AI 讨论（即将上线）
+      <Button variant="outline" size="sm" className="mt-2 w-full" onClick={onDiscuss}>
+        和 AI 讨论
       </Button>
     </div>
   );

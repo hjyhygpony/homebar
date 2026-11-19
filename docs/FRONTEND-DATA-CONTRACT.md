@@ -21,6 +21,7 @@
 - src/lib/menus.ts —— 菜单
 - src/lib/flavors.ts —— 风味图谱
 - src/lib/knowledge.ts —— 知识检索
+- src/lib/diy.ts —— DIY 配方生成
 
 ## 类型（src/lib/types.ts）
 ```ts
@@ -116,6 +117,23 @@ export interface KnowledgeSearchItem {
 export interface KnowledgeSearchResponse {
   items: KnowledgeSearchItem[];
 }
+
+export type DiyTaskStatus = "queued" | "running" | "done" | "failed";
+export interface DiyTask {
+  id: number; prompt: string; center_node_id: number | null;
+  status: DiyTaskStatus; result_json: string | null; error: string | null;
+  cost_usd: number | null; attempts: number; applied_cocktail_id: number | null;
+  created_at: string; updated_at: string;
+}
+export interface DiyRecipeIngredient {
+  name: string; category: string; amount: number | null; unit: string;
+  is_required: boolean; is_garnish: boolean; note: string | null;
+}
+export interface DiyRecipe {
+  name: string; reasoning: string; ingredients: DiyRecipeIngredient[];
+  steps: string; sweet_sour: number; richness: number; alcohol_perception: number;
+  abv: number | null; sources: string[];
+}
 ```
 
 ## 函数签名
@@ -153,4 +171,9 @@ getFlavorNeighbors(id: number, depth?: 1 | 2): Promise<FlavorNeighbors>
 
 // knowledge.ts
 searchKnowledge(query: string, limit?: number): Promise<KnowledgeSearchResponse>
+
+// diy.ts
+createDiyTask(prompt: string, center_node_id?: number): Promise<DiyTask>
+getDiyTask(id: number): Promise<DiyTask>
+applyDiyTask(id: number): Promise<CocktailDetail>
 ```

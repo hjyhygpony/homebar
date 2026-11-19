@@ -116,7 +116,28 @@ KnowledgeSearchItem:
   - score 为 FTS5 bm25 相关性分（越大越相关，做了取反与保留 2 位小数）
   - 数据规模：6 本 EPUB（Cocktail Codex / Liquid Intelligence / The Bar Book / The Flavor Bible / The Flavor Thesaurus / On Food and Cooking）共 6633 个 chunk，FTS5 关键词检索（porter unicode61 分词，含英文词干）；向量语义检索留待 v1-d-2
 
+## DIY 任务 DiyTask
+
+DiyTask:
+{ "id":1, "prompt":"…", "center_node_id":15, "status":"queued", "result_json":null, "error":null, "cost_usd":null, "attempts":0, "applied_cocktail_id":null, "created_at":"…", "updated_at":"…" }
+
+- status: queued | running | done | failed
+- POST /api/diy/tasks body { "prompt":"…", "center_node_id":15 } → DiyTask
+  - prompt 非空；center_node_id 可选（风味起点，须存在）
+- GET /api/diy/tasks/{id} → DiyTask
+- GET /api/diy/tasks?status=queued&limit=5 → { "items":[DiyTask] }（worker 拉取）
+- PATCH /api/diy/tasks/{id} body { status?, result_json?, error?, cost_usd?, attempts? } → DiyTask（worker 回写）
+- POST /api/diy/tasks/{id}/apply → CocktailDetail（把 result_json 的配方写入酒单）
+  - 材料按 name 精确匹配已有 Ingredient；不存在则创建（category 由 LLM 给出，无法映射时默认 garnish_other）
+  - 创建 Cocktail：source=diy；reasoning → notes；steps → steps；坐标/abv 直取
+  - 幂等：同一 task 只能 apply 一次（applied_cocktail_id 已存在时返回原 CocktailDetail）
+
+配方 JSON Schema（worker 传给 claude --json-schema）：见 apps/api/scripts/agent_worker.py 的 RECIPE_SCHEMA；sweet_sour / richness / alcohol_perception ∈ [0,10]，sources 必须引用检索片段或图谱关系。
+
+worker：apps/api/scripts/agent_worker.py（--once / --poll N / --base-url），调用 claude CLI（sonnet + bare + json-schema + max-budget-usd 0.1），单次约 $0.002–0.004，cost_usd 取自 total_cost_usd。
+
 ## 变更记录
+- v1.3（Ticket v1-e 起）：新增 DIY 任务 DiyTask 及 /api/diy/* 接口（AI 配方生成 + 入库）。
 - v1.2（Ticket v1-d 起）：新增知识检索 POST /api/knowledge/search（FTS5 关键词检索 + 中文名映射）。
 - v1.1（Ticket v1-b 起）：新增风味图谱 FlavorNode / FlavorEdge 及 /api/flavors/* 只读查询接口。
 - v1.0（Ticket v1-a 起）：Ingredient 增加 abv（0–100，可空）；CocktailSummary 增加只读 computed_abv（后端按配方计算）。

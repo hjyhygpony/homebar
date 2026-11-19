@@ -184,3 +184,41 @@ export interface FlavorNeighbors {
   nodes: FlavorNode[];
   edges: FlavorEdge[];
 }
+
+export type DiyTaskStatus = "queued" | "running" | "done" | "failed";
+
+export interface DiyTask {
+  id: number;
+  prompt: string;
+  center_node_id: number | null;
+  status: DiyTaskStatus;
+  result_json: string | null;
+  error: string | null;
+  cost_usd: number | null;
+  attempts: number;
+  applied_cocktail_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DiyRecipeIngredient {
+  name: string;
+  category: string;
+  amount: number | null;
+  unit: string;
+  is_required: boolean;
+  is_garnish: boolean;
+  note: string | null;
+}
+
+export interface DiyRecipe {
+  name: string;
+  reasoning: string;
+  ingredients: DiyRecipeIngredient[];
+  steps: string;
+  sweet_sour: number;
+  richness: number;
+  alcohol_perception: number;
+  abv: number | null;
+  sources: string[];
+}
