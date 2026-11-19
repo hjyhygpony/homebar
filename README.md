@@ -112,9 +112,11 @@ python seed.py
 
 ## 路线图
 
+完整产品路线见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
 - **v0（已完成）**：材料 / 酒单 / 查询 / 坐标视图 / 备货清单 / 菜单渲染与导出
-- **v1**：DIY（风味图谱 + RAG 对话）、材料 ABV 自动计算
-- **v1.5**：多用户、材料拍照识别
+- **v1（进行中）**：材料 ABV 自动计算、风味图谱、RAG 知识库、AI 对话、self-hosted runner
+- **v1.5**：Docker 一键部署、在线 Demo、云端 API 模式、多用户
 - **v2**：坐标拼贴画、制作动画、AI 菜单重绘、配方拍照录入、PDF 导出
 
 ## License
