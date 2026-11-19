@@ -28,6 +28,9 @@ books/
 电子书/
 rag/index/
 
+# 风味图谱提取数据（本地生成，不入库）
+apps/api/data/
+
 # 系统
 .DS_Store
 Thumbs.db

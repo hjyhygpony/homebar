@@ -19,6 +19,7 @@
 - src/lib/cocktails.ts —— 酒
 - src/lib/shopping.ts —— 备货清单
 - src/lib/menus.ts —— 菜单
+- src/lib/flavors.ts —— 风味图谱
 
 ## 类型（src/lib/types.ts）
 ```ts
@@ -95,6 +96,18 @@ export interface MenuPayload {
 export interface Meta {
   categories: Category[]; templates: Template[]; units: string[];
 }
+
+export interface FlavorNode {
+  id: number; name: string; name_zh: string | null;
+  category: string | null; description: string | null;
+}
+export interface FlavorEdge {
+  id: number; source_id: number; target_id: number;
+  strength: number; source_ref: string; note: string | null;
+}
+export interface FlavorNeighbors {
+  nodes: FlavorNode[]; edges: FlavorEdge[];
+}
 ```
 
 ## 函数签名
@@ -124,4 +137,9 @@ deleteMenu(id: number): Promise<void>
 
 // api.ts
 getMeta(): Promise<Meta>
+
+// flavors.ts
+listFlavorNodes(params?: { q?: string; category?: string }): Promise<{ items: FlavorNode[] }>
+getFlavorNode(id: number): Promise<FlavorNode>
+getFlavorNeighbors(id: number, depth?: 1 | 2): Promise<FlavorNeighbors>
 ```

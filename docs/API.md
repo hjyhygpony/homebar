@@ -82,7 +82,28 @@ Menu: { "id":1, "name":"周末酒单", "template":"retro", "background_image_url
 ## 元数据
 - GET /api/meta → { "categories":[...], "templates":[...], "units":[...] }
 
+## 风味图谱 Flavors
+
+FlavorNode:
+{ "id":1, "name":"Mushroom", "name_zh":"蘑菇", "category":"Earthy", "description":null }
+
+FlavorEdge:
+{ "id":1, "source_id":1, "target_id":2, "strength":1, "source_ref":"The Flavor Thesaurus", "note":null }
+
+- GET /api/flavors/nodes?q=&category= → { "items":[FlavorNode] }
+  - q：按 name 模糊匹配（ilike）；category：精确匹配风味类别
+- GET /api/flavors/nodes/{id} → FlavorNode
+- GET /api/flavors/nodes/{id}/neighbors?depth=1 → { "nodes":[FlavorNode], "edges":[FlavorEdge] }
+  - depth=1：直接邻居；depth=2：两跳（供扩散图使用）；depth 仅 1 或 2，默认 1
+  - nodes 含中心节点及 depth 跳内的邻居（按 id 升序）
+  - edges 为沿 BFS 从中心访问到的边（去重，按 id 升序）
+
+- category：16 个风味类别（Roasted / Meaty / Cheesy / Earthy / Mustardy / Sulfurous / Marine / Brine & Salt / Green & Grassy / Spicy / Woodland / Fresh Fruity / Creamy Fruity / Citrusy / Berry & Bush / Floral Fruity），可空
+- name_zh：食材中文名（可空）；description / note：暂为 null
+- 边为无向关系，同一对节点只保留一条（source_id < target_id）；数据规模 99 节点 + 1089 关系（本地生成，来自 The Flavor Thesaurus）
+
 ## 变更记录
+- v1.1（Ticket v1-b 起）：新增风味图谱 FlavorNode / FlavorEdge 及 /api/flavors/* 只读查询接口。
 - v1.0（Ticket v1-a 起）：Ingredient 增加 abv（0–100，可空）；CocktailSummary 增加只读 computed_abv（后端按配方计算）。
 - v0.3（Ticket 4 起）：菜单增加 PATCH /api/menus/{id} 更新接口。
 - v0.2（Ticket 2c 起）：CocktailSummary 增加 key_ingredients（关键材料名列表）。

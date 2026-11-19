@@ -175,3 +175,33 @@ class MenuOut(BaseModel):
 
 class MenuList(BaseModel):
     items: list[MenuOut]
+
+
+class FlavorNodeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    name_zh: str | None
+    category: str | None
+    description: str | None
+
+
+class FlavorNodeList(BaseModel):
+    items: list[FlavorNodeOut]
+
+
+class FlavorEdgeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    source_id: int
+    target_id: int
+    strength: int
+    source_ref: str
+    note: str | None
+
+
+class FlavorNeighbors(BaseModel):
+    nodes: list[FlavorNodeOut]
+    edges: list[FlavorEdgeOut]

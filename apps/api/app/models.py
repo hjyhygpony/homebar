@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -123,3 +124,31 @@ class Menu(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class FlavorNode(Base):
+    __tablename__ = "flavor_nodes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), unique=True)
+    name_zh: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    category: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class FlavorEdge(Base):
+    __tablename__ = "flavor_edges"
+    __table_args__ = (UniqueConstraint("source_id", "target_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_id: Mapped[int] = mapped_column(
+        ForeignKey("flavor_nodes.id", ondelete="CASCADE"), index=True
+    )
+    target_id: Mapped[int] = mapped_column(
+        ForeignKey("flavor_nodes.id", ondelete="CASCADE"), index=True
+    )
+    strength: Mapped[int] = mapped_column(Integer, default=1)
+    source_ref: Mapped[str] = mapped_column(
+        String(255), default="The Flavor Thesaurus"
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
