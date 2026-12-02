@@ -26,6 +26,30 @@ export function categoryColor(category: string | null): string {
   return FLAVOR_CATEGORY_COLORS[category] ?? "#9ca3af";
 }
 
+export const FLAVOR_CATEGORY_LABELS: Record<string, string> = {
+  Roasted: "烘烤",
+  Meaty: "肉香",
+  Cheesy: "奶酪",
+  Earthy: "大地",
+  Mustardy: "芥末",
+  Sulfurous: "硫香",
+  Marine: "海洋",
+  "Brine & Salt": "盐渍",
+  "Green & Grassy": "青草",
+  Spicy: "辛香",
+  Woodland: "林地",
+  "Fresh Fruity": "清新果香",
+  "Creamy Fruity": "奶香果味",
+  Citrusy: "柑橘",
+  "Berry & Bush": "浆果",
+  "Floral Fruity": "花香果味",
+};
+
+export function categoryLabel(category: string | null): string {
+  if (!category) return "";
+  return FLAVOR_CATEGORY_LABELS[category] ?? category;
+}
+
 const SPACING = 110; // px arc between adjacent nodes in a ring
 const RING_GAP = 280; // px between consecutive rings
 const RING_MIN = 260; // minimum ring radius

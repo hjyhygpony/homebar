@@ -8,6 +8,7 @@ import { getFlavorNeighbors, listFlavorNodes } from "@/lib/flavors";
 import type { FlavorEdge, FlavorNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -20,6 +21,7 @@ import { NodeDetailPanel } from "@/components/diy/node-detail-panel";
 import { DiyChatDialog } from "@/components/diy/diy-chat-dialog";
 import {
   categoryColor,
+  categoryLabel,
   computeFlavorLayout,
   edgeKey,
   type FlavorGraphNode,
@@ -40,7 +42,7 @@ export default function DiyPage() {
   const [nodeMap, setNodeMap] = useState<Map<number, FlavorNode>>(new Map());
   const [edgeMap, setEdgeMap] = useState<Map<string, FlavorEdge>>(new Map());
   const [rootId, setRootId] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [history, setHistory] = useState<number[]>([]);
   const [selected, setSelected] = useState<FlavorNode | null>(null);
   const [busy, setBusy] = useState(false);
   const [layoutVersion, setLayoutVersion] = useState(0);
@@ -95,7 +97,7 @@ export default function DiyPage() {
     setLayoutVersion((v) => v + 1);
   }
 
-  async function start(id: number) {
+  async function centerOn(id: number, select = false) {
     setBusy(true);
     setError(null);
     try {
@@ -105,9 +107,8 @@ export default function DiyPage() {
       const em = new Map<string, FlavorEdge>();
       for (const e of res.edges) em.set(edgeKey(e.source_id, e.target_id), e);
       setRootId(id);
-      setExpanded(new Set([id]));
-      setSelected(null);
       applyGraph(nm, em, id);
+      setSelected(select ? nm.get(id) ?? null : null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -115,27 +116,53 @@ export default function DiyPage() {
     }
   }
 
-  async function onNodeClick(id: number) {
-    const flavor = nodeMap.get(id);
-    if (flavor) setSelected(flavor);
-    if (expanded.has(id) || rootId === null) return;
-    setBusy(true);
-    try {
-      const res = await getFlavorNeighbors(id, 1);
-      const nm = new Map(nodeMap);
-      const em = new Map(edgeMap);
-      for (const n of res.nodes) if (!nm.has(n.id)) nm.set(n.id, n);
-      for (const e of res.edges) em.set(edgeKey(e.source_id, e.target_id), e);
-      setNodeMap(nm);
-      setEdgeMap(em);
-      setExpanded((prev) => new Set(prev).add(id));
-      applyGraph(nm, em, rootId);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+  // 从左侧列表开始：清空历史，以该节点为中心
+  function start(id: number) {
+    setHistory([]);
+    void centerOn(id);
   }
+
+  // 点击图中节点：以它为中心重新请求并替换当前图（不再合并），记录历史
+  function onNodeClick(id: number) {
+    if (rootId !== null && id === rootId) {
+      const flavor = nodeMap.get(id);
+      if (flavor) setSelected(flavor);
+      return;
+    }
+    if (rootId !== null) setHistory((prev) => [...prev, rootId]);
+    void centerOn(id, true);
+  }
+
+  function goBack() {
+    if (history.length === 0) return;
+    const target = history[history.length - 1];
+    setHistory(history.slice(0, -1));
+    void centerOn(target);
+  }
+
+  function jumpToHistory(index: number) {
+    const target = history[index];
+    if (target === undefined) return;
+    setHistory(history.slice(0, index));
+    void centerOn(target);
+  }
+
+  function reset() {
+    setHistory([]);
+    setRootId(null);
+    setNodeMap(new Map());
+    setEdgeMap(new Map());
+    setNodes([]);
+    setEdges([]);
+    setSelected(null);
+    setLayoutVersion((v) => v + 1);
+  }
+
+  const nameOf = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const n of allNodes) map.set(n.id, n.name_zh ?? n.name);
+    return (id: number) => map.get(id) ?? `#${id}`;
+  }, [allNodes]);
 
   const selectedNeighborCount = useMemo(() => {
     if (!selected) return 0;
@@ -148,12 +175,48 @@ export default function DiyPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold">DIY 风味扩散</h1>
-        {busy ? (
-          <span className="text-xs text-muted-foreground">加载中…</span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {busy ? (
+            <span className="text-xs text-muted-foreground">加载中…</span>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={goBack}
+            disabled={history.length === 0}
+          >
+            返回上一中心
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={reset}
+            disabled={rootId === null}
+          >
+            重置
+          </Button>
+        </div>
       </div>
+
+      {rootId !== null ? (
+        <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          {history.map((id, i) => (
+            <span key={`${id}-${i}`} className="flex items-center gap-1">
+              <button
+                type="button"
+                className="hover:text-foreground hover:underline"
+                onClick={() => jumpToHistory(i)}
+              >
+                {nameOf(id)}
+              </button>
+              <span aria-hidden>›</span>
+            </span>
+          ))}
+          <span className="font-medium text-foreground">{nameOf(rootId)}</span>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <Input
@@ -170,19 +233,39 @@ export default function DiyPage() {
         >
           <SelectTrigger className="w-44" aria-label="筛选类别">
             <SelectValue>
-              {(value: string) => (value === ALL ? "全部类别" : value)}
+              {(value: string) =>
+                value === ALL ? "全部类别" : categoryLabel(value)
+              }
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>全部类别</SelectItem>
             {categories.map((c) => (
               <SelectItem key={c} value={c}>
-                {c}
+                {categoryLabel(c)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
+
+      {categories.length > 0 ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {categories.map((c) => (
+            <span
+              key={c}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              title={c}
+            >
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ background: categoryColor(c) }}
+              />
+              {categoryLabel(c)}
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       {error ? (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

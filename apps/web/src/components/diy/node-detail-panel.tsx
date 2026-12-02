@@ -4,7 +4,7 @@ import type { FlavorNode } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import { categoryColor } from "./flavor-layout";
+import { categoryColor, categoryLabel } from "./flavor-layout";
 
 interface NodeDetailPanelProps {
   node: FlavorNode;
@@ -46,7 +46,9 @@ export function NodeDetailPanel({
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {node.category ? (
-          <Badge variant="secondary">{node.category}</Badge>
+          <Badge variant="secondary" title={node.category}>
+            {categoryLabel(node.category)}
+          </Badge>
         ) : null}
         <span className="text-xs text-muted-foreground">
           {neighborCount} 个邻居

@@ -4,6 +4,7 @@ import { memo } from "react";
 import { Handle, Position } from "reactflow";
 
 import type { FlavorGraphNode } from "./flavor-layout";
+import { categoryLabel } from "./flavor-layout";
 
 // React Flow 自定义节点：中文名为主、英文名为次、左侧 category 色点。
 function FlavorNodeInner({ data }: { data: FlavorGraphNode["data"] }) {
@@ -18,6 +19,7 @@ function FlavorNodeInner({ data }: { data: FlavorGraphNode["data"] }) {
         <span
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ background: color }}
+          title={categoryLabel(flavor.category)}
         />
         <span className="truncate text-sm font-medium leading-tight">
           {flavor.name_zh ?? flavor.name}

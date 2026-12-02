@@ -19,6 +19,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# Windows 控制台默认 GBK，统一 stdout/stderr 为 UTF-8，避免特殊字符（如 ↔）打印崩溃
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 DEFAULT_BASE_URL = "http://127.0.0.1:8001"
 MAX_BUDGET_USD = "0.1"
 CLAUDE_TIMEOUT = 180
