@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 import time
@@ -21,6 +22,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 DEFAULT_BASE_URL = "http://127.0.0.1:8001"
 MAX_BUDGET_USD = "0.1"
 CLAUDE_TIMEOUT = 180
+
+# 知识库 6 本书：动态读取失败时的兜底白名单（sources 只允许引用这些书）
+KNOWLEDGE_BOOKS_FALLBACK = [
+    "On Food and Cooking",
+    "Cocktail Codex",
+    "Liquid Intelligence",
+    "The Bar Book",
+    "The Flavor Bible",
+    "The Flavor Thesaurus",
+]
 
 RECIPE_SCHEMA = {
     "type": "object",
@@ -111,6 +122,50 @@ def get_ingredient_names(api: ApiClient) -> list[str]:
     return [item["name"] for item in res.get("items", [])]
 
 
+def load_knowledge_books() -> list[str]:
+    """从本地 knowledge_chunks 动态读取知识库书名；失败时回退到内置 6 本。"""
+    db_path = Path(__file__).resolve().parents[1] / "homebar.db"
+    try:
+        con = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        try:
+            rows = con.execute(
+                "SELECT DISTINCT book FROM knowledge_chunks WHERE book IS NOT NULL"
+            ).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return list(KNOWLEDGE_BOOKS_FALLBACK)
+    books = [row[0] for row in rows if row[0]]
+    return books or list(KNOWLEDGE_BOOKS_FALLBACK)
+
+
+def _source_matches_book(source: str, books_lower: list[str]) -> bool:
+    s = source.strip().lower()
+    for book in books_lower:
+        if s == book:
+            return True
+        if s.startswith(book):
+            rest = s[len(book):]
+            # 书名后必须是非字母数字分隔符（如「—」「/」「:」「空格」），避免前缀误匹配
+            if rest and not rest[0].isalnum():
+                return True
+    return False
+
+
+def filter_sources(sources: list, allowed_books: list[str]) -> tuple[list[str], list[str]]:
+    """按知识库书名白名单过滤 sources（大小写不敏感，允许「书名 — 章节」）。"""
+    books_lower = [b.strip().lower() for b in allowed_books if b]
+    kept: list[str] = []
+    dropped: list[str] = []
+    for src in sources:
+        text = str(src).strip()
+        if text and _source_matches_book(text, books_lower):
+            kept.append(src)
+        else:
+            dropped.append(src)
+    return kept, dropped
+
+
 def build_prompt(
     user_prompt: str,
     neighbors: list[dict],
@@ -144,6 +199,7 @@ def build_prompt(
         "- ingredients[].name（材料名）用中文；优先复用上面列出的现有材料名",
         "- steps / reasoning 用中文",
         "- sources 保留英文书名/章节原文",
+        "- sources 必须引用上面「参考书籍片段」中的 book/chapter，或「风味起点相邻风味」中的食材搭配；不得编造书名或章节",
         "- category 取以下之一：base_spirit / liqueur / syrup / fruit_juice / dairy / soda / bitters / garnish_other",
         "- sweet_sour / richness / alcohol_perception 为 0-10 整数，abv 为百分比数值或 null",
         "- amount 为 null 表示定性量，此时 unit 写描述（如「适量」「补满」）",
@@ -203,6 +259,14 @@ def process_task(api: ApiClient, task: dict) -> None:
             task.get("prompt", ""), neighbors, rag_items, existing_ingredients
         )
         recipe, cost = call_claude(prompt)
+
+        raw_sources = recipe.get("sources")
+        if not isinstance(raw_sources, list):
+            raw_sources = []
+        kept, dropped = filter_sources(raw_sources, load_knowledge_books())
+        if dropped:
+            print(f"[task {task_id}] 过滤非知识库来源 {len(dropped)} 条: {dropped}")
+        recipe["sources"] = kept
 
         patch_task(
             api,
