@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import re
 import sqlite3
 import subprocess
 import sys
@@ -151,9 +152,61 @@ def get_neighbors(api: ApiClient, center_node_id: int) -> list[dict]:
     return neighbors
 
 
+def expand_query(api: ApiClient, query: str) -> str:
+    """把查询中出现的中文风味词（name_zh）追加对应英文 name，便于命中英文书籍。
+
+    例：「偏甜一点 焦糖」→「偏甜一点 焦糖 Caramel」。
+    """
+    try:
+        res = api.request("GET", "/api/flavors/nodes?limit=500")
+    except Exception:  # noqa: BLE001
+        return query
+    extras: list[str] = []
+    low = query.lower()
+    for n in res.get("items", []):
+        zh = (n.get("name_zh") or "").strip()
+        name = (n.get("name") or "").strip()
+        if not zh or not name:
+            continue
+        if zh in query and name.lower() not in low:
+            extras.append(name)
+    if not extras:
+        return query
+    return f"{query} {' '.join(extras)}"
+
+
+def _ascii_terms(text: str) -> list[str]:
+    return [
+        w
+        for w in re.split(r"\s+", text)
+        if w and w.isascii() and any(c.isalpha() for c in w)
+    ]
+
+
 def search_knowledge(api: ApiClient, query: str) -> list[dict]:
+    """检索知识库。整句短语匹配落空时，退化为逐个英文词检索并合并去重。"""
     res = api.request("POST", "/api/knowledge/search", {"query": query, "limit": 3})
-    return res.get("items", [])
+    items = res.get("items", [])
+    if items:
+        return items
+    terms = _ascii_terms(query)
+    if not terms:
+        return items
+    merged: list[dict] = []
+    seen: set[tuple] = set()
+    for term in terms:
+        try:
+            sub = api.request(
+                "POST", "/api/knowledge/search", {"query": term, "limit": 3}
+            ).get("items", [])
+        except Exception:  # noqa: BLE001
+            continue
+        for it in sub:
+            key = (it.get("book"), it.get("chapter"), (it.get("content") or "")[:80])
+            if key not in seen:
+                seen.add(key)
+                merged.append(it)
+    return merged[:3]
 
 
 def get_ingredient_names(api: ApiClient) -> list[str]:
@@ -241,14 +294,66 @@ def _source_matches_book(source: str, books_lower: list[str]) -> bool:
     return False
 
 
-def filter_sources(sources: list, allowed_books: list[str]) -> tuple[list[str], list[str]]:
-    """按知识库书名白名单过滤 sources（大小写不敏感，允许「书名 — 章节」）。"""
+def load_flavor_names(api: ApiClient) -> tuple[list[str], list[str]]:
+    """拉取风味节点名，返回 (英文名小写列表, 中文名列表)，用于校验风味搭配引用。"""
+    try:
+        res = api.request("GET", "/api/flavors/nodes?limit=500")
+    except Exception:  # noqa: BLE001
+        return [], []
+    names_lower: list[str] = []
+    zhs: list[str] = []
+    for n in res.get("items", []):
+        name = (n.get("name") or "").strip()
+        zh = (n.get("name_zh") or "").strip()
+        if name:
+            names_lower.append(name.lower())
+        if zh:
+            zhs.append(zh)
+    return names_lower, zhs
+
+
+def _flavor_pairing_ok(
+    source: str, names_lower: list[str], zhs: list[str]
+) -> bool:
+    """校验「风味搭配：X ↔ Y」格式，X/Y 必须是有效风味节点名（英文或中文）。"""
+    s = source.strip()
+    if not s.startswith("风味搭配"):
+        return False
+    body = s[len("风味搭配"):].lstrip("：: ").strip()
+    for sep in ("——", "—"):
+        if sep in body:
+            body = body.split(sep, 1)[0]
+    parts = [p.strip() for p in re.split(r"[↔+＋/]", body) if p.strip()]
+    if len(parts) < 2:
+        return False
+    hits = 0
+    for p in parts[:2]:
+        low = p.lower()
+        if any(n and n in low for n in names_lower) or any(z and z in p for z in zhs):
+            hits += 1
+    return hits == 2
+
+
+def filter_sources(
+    sources: list,
+    allowed_books: list[str],
+    flavor_names_lower: list[str] | None = None,
+    flavor_zhs: list[str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """按白名单过滤 sources：
+    1) 知识库书名（大小写不敏感，允许「书名 — 章节」）
+    2) 「风味搭配：X ↔ Y」，X/Y 必须是有效风味节点名
+    """
     books_lower = [b.strip().lower() for b in allowed_books if b]
+    names_lower = [n.lower() for n in (flavor_names_lower or [])]
+    zhs = flavor_zhs or []
     kept: list[str] = []
     dropped: list[str] = []
     for src in sources:
         text = str(src).strip()
         if text and _source_matches_book(text, books_lower):
+            kept.append(src)
+        elif text and _flavor_pairing_ok(text, names_lower, zhs):
             kept.append(src)
         else:
             dropped.append(src)
@@ -290,7 +395,7 @@ def build_prompt(
         "- ingredients[].name（材料名）用中文；优先复用上面列出的现有材料名",
         "- steps / reasoning 用中文",
         "- sources 保留英文书名/章节原文",
-        "- sources 必须引用上面「参考书籍片段」中的 book/chapter，或「风味起点相邻风味」中的食材搭配；不得编造书名或章节",
+        "- sources 必须引用上面「参考书籍片段」中的 book/chapter，或写成「风味搭配：<英文名> ↔ <英文名>」（两个都必须是上面相邻风味里的英文名）；不得编造书名或章节",
         "- category 取以下之一：base_spirit / liqueur / syrup / fruit_juice / dairy / soda / bitters / garnish_other",
         "- sweet_sour / richness / alcohol_perception 为 0-10 整数，abv 为百分比数值或 null",
         "- amount 为 null 表示定性量，此时 unit 写描述（如「适量」「补满」）",
@@ -331,7 +436,7 @@ def build_discuss_prompt(
         "- reply：用中文讲清楚「这些风味为什么搭」的搭配思路，可回应用户的问题；不要直接写出完整配方",
         "- suggestions：给出 2-3 个方向建议，每个含 title（中文短标题，如「烟熏蜂蜜酸」）与 description（中文一两句说明）",
         "- similar_cocktails：列出 1-3 个结构类似的经典鸡尾酒，name 用英文经典酒名（如 Whiskey Sour），structure 用中文说明结构（如「类似 Whiskey Sour 的酸酒结构」），why 用中文说明为什么类似",
-        "- sources：必须引用上面「参考书籍片段」中的 book/chapter；不得编造书名",
+        "- sources：引用上面「参考书籍片段」的 book/chapter，或「风味搭配：<英文名> ↔ <英文名>」（两个都必须是参考风味里的英文名）；不得编造书名",
         "- 只输出符合 schema 的 JSON，不要额外解释",
     ]
     return "\n".join(lines)
@@ -403,7 +508,7 @@ def process_task(api: ApiClient, task: dict) -> None:
             except Exception as he:  # noqa: BLE001
                 print(f"[task {task_id}] 拉取对话历史失败: {he}")
 
-        rag_items = search_knowledge(api, task.get("prompt", ""))
+        rag_items = search_knowledge(api, expand_query(api, task.get("prompt", "")))
 
         if kind == "discuss":
             prompt = build_discuss_prompt(
@@ -424,7 +529,10 @@ def process_task(api: ApiClient, task: dict) -> None:
         raw_sources = result.get("sources")
         if not isinstance(raw_sources, list):
             raw_sources = []
-        kept, dropped = filter_sources(raw_sources, load_knowledge_books())
+        names_lower, zhs = load_flavor_names(api)
+        kept, dropped = filter_sources(
+            raw_sources, load_knowledge_books(), names_lower, zhs
+        )
         if dropped:
             print(f"[task {task_id}] 过滤非知识库来源 {len(dropped)} 条: {dropped}")
         result["sources"] = kept

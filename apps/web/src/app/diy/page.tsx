@@ -29,6 +29,7 @@ import {
 
 const nodeTypes = { flavor: FlavorNodeComponent };
 const ALL = "all";
+const CONVERSATION_STORAGE_KEY = "diy_conversation_id";
 
 export default function DiyPage() {
   const [allNodes, setAllNodes] = useState<FlavorNode[]>([]);
@@ -49,7 +50,12 @@ export default function DiyPage() {
   const [chatNode, setChatNode] = useState<FlavorNode | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [basket, setBasket] = useState<FlavorNode[]>([]);
-  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [conversationId, setConversationId] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const raw = window.localStorage.getItem(CONVERSATION_STORAGE_KEY);
+    const n = raw ? Number(raw) : NaN;
+    return Number.isFinite(n) ? n : null;
+  });
 
   const addToBasket = useCallback((flavor: FlavorNode) => {
     setBasket((prev) =>
@@ -77,6 +83,18 @@ export default function DiyPage() {
       cancelled = true;
     };
   }, []);
+
+  // conversationId 变化时写回 / 清除 localStorage（刷新后据此恢复历史）
+  useEffect(() => {
+    if (conversationId == null) {
+      window.localStorage.removeItem(CONVERSATION_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        CONVERSATION_STORAGE_KEY,
+        String(conversationId),
+      );
+    }
+  }, [conversationId]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();

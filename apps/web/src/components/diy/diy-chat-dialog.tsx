@@ -72,6 +72,7 @@ export function DiyChatDialog({
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const prevLastStatus = useRef<string | null>(null);
+  const autoStarted = useRef(false);
 
   const basketText = useMemo(
     () => basket.map((b) => b.name_zh ?? b.name).join("、"),
@@ -134,6 +135,38 @@ export function DiyChatDialog({
     }
     prevLastStatus.current = status;
   }, [tasks]);
+
+  // 新对话（无 conversationId）且篮子非空：自动创建一条开场 discuss（仅一次）
+  useEffect(() => {
+    if (!open || autoStarted.current) return;
+    if (conversationId != null) return;
+    if (basket.length === 0 || tasks.length !== 0) return;
+    autoStarted.current = true;
+    const prompt = `请根据篮子里的风味，给出搭配思路和方向建议${BASKET_MARK}${basketText}`;
+    (async () => {
+      try {
+        const created = await createDiyTask({
+          prompt,
+          kind: "discuss",
+          center_node_id: centerNode?.id,
+        });
+        setTasks((prev) => (prev.length ? prev : [created]));
+        if (created.conversation_id != null) {
+          onConversationId(created.conversation_id);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  }, [
+    open,
+    conversationId,
+    basket.length,
+    tasks.length,
+    basketText,
+    centerNode,
+    onConversationId,
+  ]);
 
   const submit = useCallback(
     async (kind: DiyTaskKind) => {
