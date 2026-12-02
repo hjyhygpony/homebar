@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   applyDiyTask,
@@ -69,6 +69,9 @@ export function DiyChatDialog({
   const [applyingId, setApplyingId] = useState<number | null>(null);
   const [applied, setApplied] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const prevLastStatus = useRef<string | null>(null);
 
   const basketText = useMemo(
     () => basket.map((b) => b.name_zh ?? b.name).join("、"),
@@ -119,6 +122,18 @@ export function DiyChatDialog({
       clearInterval(timer);
     };
   }, [pendingIds]);
+
+  // 新消息出现 / 最后一条任务状态变化时自动滚动到底部，并在回复完成后聚焦输入框
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    const last = tasks[tasks.length - 1] ?? null;
+    const status = last?.status ?? null;
+    if (status === "done" && prevLastStatus.current !== "done") {
+      inputRef.current?.focus();
+    }
+    prevLastStatus.current = status;
+  }, [tasks]);
 
   const submit = useCallback(
     async (kind: DiyTaskKind) => {
@@ -211,7 +226,10 @@ export function DiyChatDialog({
           </div>
         ) : null}
 
-        <div className="flex max-h-[52vh] min-h-[160px] flex-col gap-4 overflow-auto py-1">
+        <div
+          ref={scrollRef}
+          className="flex max-h-[52vh] min-h-[160px] flex-col gap-4 overflow-auto py-1"
+        >
           {tasks.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               描述想要的风味或场景，开始和 AI 讨论
@@ -233,9 +251,10 @@ export function DiyChatDialog({
 
         <div className="flex flex-col gap-2">
           <Textarea
+            ref={inputRef}
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="描述想要的风味、场景或灵感；点下方建议可快速填入"
+            placeholder="描述想要的风味或场景；可点上方讨论中的方向建议快速填入"
             rows={2}
           />
           <div className="flex items-center justify-between gap-2">
@@ -308,17 +327,15 @@ function TaskBlock({
         <div className="rounded-md border px-3 py-2">
           <p className="whitespace-pre-wrap text-sm">{discussion.reply}</p>
           {discussion.suggestions.length > 0 ? (
-            <div className="mt-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                方向建议
-              </p>
-              <ul className="mt-1 space-y-1">
+            <div className="mt-2 rounded-md border bg-accent/50 p-2">
+              <p className="text-sm font-semibold">方向建议</p>
+              <ul className="mt-1.5 space-y-1">
                 {discussion.suggestions.map((s, i) => (
                   <li key={i}>
                     <button
                       type="button"
                       onClick={() => onUseSuggestion(s)}
-                      className="w-full rounded-md border px-2 py-1 text-left text-xs hover:bg-accent"
+                      className="w-full rounded-md border bg-background px-2 py-1 text-left text-xs hover:bg-accent"
                     >
                       <span className="font-medium">{s.title}</span>
                       <span className="text-muted-foreground">
