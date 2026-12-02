@@ -106,8 +106,16 @@ def search_knowledge(api: ApiClient, query: str) -> list[dict]:
     return res.get("items", [])
 
 
+def get_ingredient_names(api: ApiClient) -> list[str]:
+    res = api.request("GET", "/api/ingredients")
+    return [item["name"] for item in res.get("items", [])]
+
+
 def build_prompt(
-    user_prompt: str, neighbors: list[dict], rag_items: list[dict]
+    user_prompt: str,
+    neighbors: list[dict],
+    rag_items: list[dict],
+    existing_ingredients: list[str],
 ) -> str:
     lines = [
         "你是调酒师助手。根据用户想法，生成一款结构化鸡尾酒配方。",
@@ -121,6 +129,10 @@ def build_prompt(
             zh = n.get("name_zh") or n.get("name")
             lines.append(f"- {zh}（{n.get('name')}）")
         lines.append("")
+    if existing_ingredients:
+        lines.append("现有材料名（优先复用，避免重复造英文名）：")
+        lines.append("、".join(existing_ingredients))
+        lines.append("")
     if rag_items:
         lines.append("参考书籍片段：")
         for it in rag_items:
@@ -128,11 +140,13 @@ def build_prompt(
         lines.append("")
     lines += [
         "要求：",
-        "- 材料 name 用食材英文名（如 Rum、Lime Juice）；category 取以下之一：",
-        "  base_spirit / liqueur / syrup / fruit_juice / dairy / soda / bitters / garnish_other",
+        "- name（配方名）用中文（如「秋日烟熏蜂蜜酸」）",
+        "- ingredients[].name（材料名）用中文；优先复用上面列出的现有材料名",
+        "- steps / reasoning 用中文",
+        "- sources 保留英文书名/章节原文",
+        "- category 取以下之一：base_spirit / liqueur / syrup / fruit_juice / dairy / soda / bitters / garnish_other",
         "- sweet_sour / richness / alcohol_perception 为 0-10 整数，abv 为百分比数值或 null",
         "- amount 为 null 表示定性量，此时 unit 写描述（如「适量」「补满」）",
-        "- sources 必须引用上面书籍片段或风味关系（写 book/chapter 或食材搭配）",
         "- 只输出符合 schema 的 JSON，不要额外解释",
     ]
     return "\n".join(lines)
@@ -184,7 +198,10 @@ def process_task(api: ApiClient, task: dict) -> None:
         if center:
             neighbors = get_neighbors(api, center)
         rag_items = search_knowledge(api, task.get("prompt", ""))
-        prompt = build_prompt(task.get("prompt", ""), neighbors, rag_items)
+        existing_ingredients = get_ingredient_names(api)
+        prompt = build_prompt(
+            task.get("prompt", ""), neighbors, rag_items, existing_ingredients
+        )
         recipe, cost = call_claude(prompt)
 
         patch_task(
