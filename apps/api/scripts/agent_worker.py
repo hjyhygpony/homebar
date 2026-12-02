@@ -76,6 +76,38 @@ RECIPE_SCHEMA = {
     ],
 }
 
+DISCUSS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "reply": {"type": "string"},
+        "suggestions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "description": {"type": "string"},
+                },
+                "required": ["title", "description"],
+            },
+        },
+        "similar_cocktails": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "structure": {"type": "string"},
+                    "why": {"type": "string"},
+                },
+                "required": ["name", "structure", "why"],
+            },
+        },
+        "sources": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["reply", "suggestions", "similar_cocktails", "sources"],
+}
+
 
 class ApiClient:
     def __init__(self, base_url: str):
@@ -128,6 +160,41 @@ def get_ingredient_names(api: ApiClient) -> list[str]:
     return [item["name"] for item in res.get("items", [])]
 
 
+def fetch_conversation(api: ApiClient, conversation_id: int) -> list[dict]:
+    res = api.request(
+        "GET", f"/api/diy/tasks?conversation_id={conversation_id}&limit=100"
+    )
+    return res.get("items", [])
+
+
+def build_history_text(tasks: list[dict], exclude_id: int) -> str:
+    """把同一对话的历史任务拼成多轮上下文文本（排除当前任务）。"""
+    lines: list[str] = []
+    for t in tasks:
+        if t.get("id") == exclude_id:
+            continue
+        if t.get("status") != "done" or not t.get("result_json"):
+            continue
+        try:
+            r = json.loads(t["result_json"])
+        except (json.JSONDecodeError, TypeError):
+            continue
+        tid = t.get("id")
+        if t.get("kind", "generate") == "discuss":
+            lines.append(f"【轮次 {tid} · 用户】{t.get('prompt', '')}")
+            lines.append(f"【轮次 {tid} · 助手】{r.get('reply', '')}")
+            for s in r.get("suggestions") or []:
+                lines.append(f"  - 方向建议：{s.get('title', '')}：{s.get('description', '')}")
+            for c in r.get("similar_cocktails") or []:
+                lines.append(f"  - 类似经典：{c.get('name', '')}（{c.get('structure', '')}）")
+        else:
+            lines.append(f"【轮次 {tid} · 用户】{t.get('prompt', '')}")
+            lines.append(
+                f"【轮次 {tid} · 助手（生成配方）】{r.get('name', '')}：{r.get('reasoning', '')}"
+            )
+    return "\n".join(lines)
+
+
 def load_knowledge_books() -> list[str]:
     """从本地 knowledge_chunks 动态读取知识库书名；失败时回退到内置 6 本。"""
     db_path = Path(__file__).resolve().parents[1] / "homebar.db"
@@ -177,13 +244,15 @@ def build_prompt(
     neighbors: list[dict],
     rag_items: list[dict],
     existing_ingredients: list[str],
+    history_text: str = "",
 ) -> str:
-    lines = [
-        "你是调酒师助手。根据用户想法，生成一款结构化鸡尾酒配方。",
-        "",
-        f"用户想法：{user_prompt}",
-        "",
-    ]
+    lines = ["你是调酒师助手。根据用户想法，生成一款结构化鸡尾酒配方。", ""]
+    if history_text:
+        lines.append("对话历史（供参考，最终以用户最新想法为准）：")
+        lines.append(history_text)
+        lines.append("")
+    lines.append(f"用户想法：{user_prompt}")
+    lines.append("")
     if neighbors:
         lines.append("风味起点相邻风味（供风味搭配参考）：")
         for n in neighbors:
@@ -214,26 +283,74 @@ def build_prompt(
     return "\n".join(lines)
 
 
-def call_claude(prompt: str) -> tuple[dict, float | None]:
+def build_discuss_prompt(
+    user_prompt: str,
+    history_text: str,
+    neighbors: list[dict],
+    rag_items: list[dict],
+) -> str:
+    lines = [
+        "你是调酒师助手。用户想调一杯酒，正在和你讨论。请基于上下文给出讨论回复，不要直接给出完整配方。",
+        "",
+    ]
+    if history_text:
+        lines.append("对话历史：")
+        lines.append(history_text)
+        lines.append("")
+    lines.append(f"用户本轮消息：{user_prompt}")
+    lines.append("")
+    if neighbors:
+        lines.append("参考风味（相邻风味搭配）：")
+        for n in neighbors:
+            zh = n.get("name_zh") or n.get("name")
+            lines.append(f"- {zh}（{n.get('name')}）")
+        lines.append("")
+    if rag_items:
+        lines.append("参考书籍片段：")
+        for it in rag_items:
+            lines.append(f"- 【{it.get('book')} / {it.get('chapter')}】{it.get('content')}")
+        lines.append("")
+    lines += [
+        "要求：",
+        "- reply：用中文讲清楚「这些风味为什么搭」的搭配思路，可回应用户的问题；不要直接写出完整配方",
+        "- suggestions：给出 2-3 个方向建议，每个含 title（中文短标题，如「烟熏蜂蜜酸」）与 description（中文一两句说明）",
+        "- similar_cocktails：列出 1-3 个结构类似的经典鸡尾酒，name 用英文经典酒名（如 Whiskey Sour），structure 用中文说明结构（如「类似 Whiskey Sour 的酸酒结构」），why 用中文说明为什么类似",
+        "- sources：必须引用上面「参考书籍片段」中的 book/chapter；不得编造书名",
+        "- 只输出符合 schema 的 JSON，不要额外解释",
+    ]
+    return "\n".join(lines)
+
+
+def call_claude(prompt: str, schema: dict) -> tuple[dict, float | None]:
     cmd = [
         "claude", "-p", prompt,
         "--output-format", "json",
-        "--json-schema", json.dumps(RECIPE_SCHEMA),
+        "--json-schema", json.dumps(schema),
         "--bare",
         "--tools", "",
         "--model", "sonnet",
         "--no-session-persistence",
         "--max-budget-usd", MAX_BUDGET_USD,
     ]
-    proc = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        timeout=CLAUDE_TIMEOUT,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"claude 调用失败: {proc.stderr.strip()[:500]}")
+    proc = None
+    for attempt in range(2):
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            stdin=subprocess.DEVNULL,
+            timeout=CLAUDE_TIMEOUT,
+        )
+        if proc.returncode == 0:
+            break
+        # 偶发 transient 失败（empty stderr 的非零退出）重试一次
+        if attempt == 0:
+            time.sleep(2)
+    if proc is None or proc.returncode != 0:
+        rc = proc.returncode if proc else "?"
+        detail = (proc.stderr or proc.stdout or "").strip()[:500] if proc else ""
+        raise RuntimeError(f"claude 调用失败(rc={rc}): {detail}")
     try:
         out = json.loads(proc.stdout)
     except json.JSONDecodeError:
@@ -250,41 +367,63 @@ def call_claude(prompt: str) -> tuple[dict, float | None]:
 
 def process_task(api: ApiClient, task: dict) -> None:
     task_id = task["id"]
+    kind = task.get("kind", "generate")
     attempts = int(task.get("attempts", 0)) + 1
     patch_task(api, task_id, {"status": "running", "attempts": attempts})
-    print(f"[task {task_id}] running (attempt {attempts})")
+    print(f"[task {task_id}] running ({kind}, attempt {attempts})")
 
     try:
         neighbors: list[dict] = []
         center = task.get("center_node_id")
         if center:
             neighbors = get_neighbors(api, center)
-        rag_items = search_knowledge(api, task.get("prompt", ""))
-        existing_ingredients = get_ingredient_names(api)
-        prompt = build_prompt(
-            task.get("prompt", ""), neighbors, rag_items, existing_ingredients
-        )
-        recipe, cost = call_claude(prompt)
 
-        raw_sources = recipe.get("sources")
+        history_text = ""
+        conversation_id = task.get("conversation_id")
+        if conversation_id is not None:
+            try:
+                hist = fetch_conversation(api, conversation_id)
+                history_text = build_history_text(hist, task_id)
+            except Exception as he:  # noqa: BLE001
+                print(f"[task {task_id}] 拉取对话历史失败: {he}")
+
+        rag_items = search_knowledge(api, task.get("prompt", ""))
+
+        if kind == "discuss":
+            prompt = build_discuss_prompt(
+                task.get("prompt", ""), history_text, neighbors, rag_items
+            )
+            result, cost = call_claude(prompt, DISCUSS_SCHEMA)
+        else:
+            existing_ingredients = get_ingredient_names(api)
+            prompt = build_prompt(
+                task.get("prompt", ""),
+                neighbors,
+                rag_items,
+                existing_ingredients,
+                history_text,
+            )
+            result, cost = call_claude(prompt, RECIPE_SCHEMA)
+
+        raw_sources = result.get("sources")
         if not isinstance(raw_sources, list):
             raw_sources = []
         kept, dropped = filter_sources(raw_sources, load_knowledge_books())
         if dropped:
             print(f"[task {task_id}] 过滤非知识库来源 {len(dropped)} 条: {dropped}")
-        recipe["sources"] = kept
+        result["sources"] = kept
 
         patch_task(
             api,
             task_id,
             {
                 "status": "done",
-                "result_json": json.dumps(recipe, ensure_ascii=False),
+                "result_json": json.dumps(result, ensure_ascii=False),
                 "cost_usd": cost,
                 "attempts": attempts,
             },
         )
-        print(f"[task {task_id}] done (cost ${cost})")
+        print(f"[task {task_id}] done ({kind}, cost ${cost})")
     except Exception as exc:  # noqa: BLE001
         patch_task(
             api,

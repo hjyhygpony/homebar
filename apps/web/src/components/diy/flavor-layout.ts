@@ -54,7 +54,15 @@ const SPACING = 110; // px arc between adjacent nodes in a ring
 const RING_GAP = 280; // px between consecutive rings
 const RING_MIN = 260; // minimum ring radius
 
-export type FlavorGraphNode = Node<{ flavor: FlavorNode; color: string }, "flavor">;
+export type FlavorGraphNode = Node<
+  {
+    flavor: FlavorNode;
+    color: string;
+    onAdd?: (flavor: FlavorNode) => void;
+    inBasket?: boolean;
+  },
+  "flavor"
+>;
 
 // Radial layout: BFS from root, concentric rings by depth.
 export function computeFlavorLayout(

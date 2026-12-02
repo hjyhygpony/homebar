@@ -6,14 +6,32 @@ import { Handle, Position } from "reactflow";
 import type { FlavorGraphNode } from "./flavor-layout";
 import { categoryLabel } from "./flavor-layout";
 
-// React Flow 自定义节点：中文名为主、英文名为次、左侧 category 色点。
+// React Flow 自定义节点：中文名为主、英文名为次、左侧 category 色点，右上角「+」加入篮子。
 function FlavorNodeInner({ data }: { data: FlavorGraphNode["data"] }) {
-  const { flavor, color } = data;
+  const { flavor, color, onAdd, inBasket } = data;
   return (
     <div
-      className="rounded-md border bg-card px-3 py-2 text-card-foreground shadow-sm"
+      className="relative rounded-md border bg-card px-3 py-2 text-card-foreground shadow-sm"
       style={{ borderColor: color, minWidth: 92 }}
     >
+      {onAdd ? (
+        <button
+          type="button"
+          title={inBasket ? "已在篮子中" : `加入风味篮子：${flavor.name_zh ?? flavor.name}`}
+          aria-label={`将 ${flavor.name_zh ?? flavor.name} 加入篮子`}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onAdd(flavor);
+          }}
+          className={
+            "absolute -right-2 -top-2 z-10 flex h-5 w-5 items-center justify-center rounded-full border bg-background text-xs leading-none shadow-sm hover:bg-accent " +
+            (inBasket ? "text-primary" : "")
+          }
+        >
+          {inBasket ? "✓" : "+"}
+        </button>
+      ) : null}
       <Handle type="target" position={Position.Top} className="!bg-transparent" />
       <div className="flex items-center gap-1.5">
         <span

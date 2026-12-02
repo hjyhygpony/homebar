@@ -9,6 +9,7 @@ from ..models import (
     Category,
     Cocktail,
     DiyTask,
+    DiyTaskKind,
     DiyTaskStatus,
     FlavorNode,
     Ingredient,
@@ -33,9 +34,16 @@ async def create_diy_task(
     task = DiyTask(
         prompt=payload.prompt,
         center_node_id=payload.center_node_id,
+        kind=payload.kind,
+        conversation_id=payload.conversation_id,
+        parent_task_id=payload.parent_task_id,
         status=DiyTaskStatus.queued,
     )
     db.add(task)
+    await db.flush()
+    # 首条 discuss 任务用自己的 id 作为 conversation_id，后续轮次复用
+    if task.conversation_id is None and task.kind == DiyTaskKind.discuss:
+        task.conversation_id = task.id
     await db.commit()
     await db.refresh(task)
     return task
@@ -44,12 +52,15 @@ async def create_diy_task(
 @router.get("/tasks", response_model=DiyTaskList)
 async def list_diy_tasks(
     status: DiyTaskStatus | None = Query(default=None),
-    limit: int = Query(default=5, ge=1, le=50),
+    conversation_id: int | None = Query(default=None),
+    limit: int = Query(default=5, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
 ):
     stmt = select(DiyTask)
     if status is not None:
         stmt = stmt.where(DiyTask.status == status)
+    if conversation_id is not None:
+        stmt = stmt.where(DiyTask.conversation_id == conversation_id)
     stmt = stmt.order_by(DiyTask.id).limit(limit)
     result = await db.execute(stmt)
     return {"items": result.scalars().all()}

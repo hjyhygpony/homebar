@@ -49,6 +49,11 @@ class DiyTaskStatus(str, enum.Enum):
     failed = "failed"
 
 
+class DiyTaskKind(str, enum.Enum):
+    discuss = "discuss"
+    generate = "generate"
+
+
 class Ingredient(Base):
     __tablename__ = "ingredients"
 
@@ -180,6 +185,15 @@ class DiyTask(Base):
     center_node_id: Mapped[int | None] = mapped_column(
         ForeignKey("flavor_nodes.id", ondelete="SET NULL"), nullable=True
     )
+    kind: Mapped[DiyTaskKind] = mapped_column(
+        Enum(DiyTaskKind, native_enum=False, length=16),
+        default=DiyTaskKind.generate,
+        server_default=DiyTaskKind.generate.value,
+    )
+    conversation_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, index=True
+    )
+    parent_task_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[DiyTaskStatus] = mapped_column(
         Enum(DiyTaskStatus, native_enum=False, length=16),
         default=DiyTaskStatus.queued,

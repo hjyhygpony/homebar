@@ -186,11 +186,15 @@ export interface FlavorNeighbors {
 }
 
 export type DiyTaskStatus = "queued" | "running" | "done" | "failed";
+export type DiyTaskKind = "discuss" | "generate";
 
 export interface DiyTask {
   id: number;
   prompt: string;
   center_node_id: number | null;
+  kind: DiyTaskKind;
+  conversation_id: number | null;
+  parent_task_id: number | null;
   status: DiyTaskStatus;
   result_json: string | null;
   error: string | null;
@@ -199,6 +203,24 @@ export interface DiyTask {
   applied_cocktail_id: number | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface DiySuggestion {
+  title: string;
+  description: string;
+}
+
+export interface DiySimilarCocktail {
+  name: string;
+  structure: string;
+  why: string;
+}
+
+export interface DiyDiscussion {
+  reply: string;
+  suggestions: DiySuggestion[];
+  similar_cocktails: DiySimilarCocktail[];
+  sources: string[];
 }
 
 export interface DiyRecipeIngredient {

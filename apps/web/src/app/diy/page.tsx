@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import ReactFlow, { Background, Controls, type Edge } from "reactflow";
 import "reactflow/dist/style.css";
 
@@ -48,6 +48,18 @@ export default function DiyPage() {
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [chatNode, setChatNode] = useState<FlavorNode | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [basket, setBasket] = useState<FlavorNode[]>([]);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+
+  const addToBasket = useCallback((flavor: FlavorNode) => {
+    setBasket((prev) =>
+      prev.some((b) => b.id === flavor.id) ? prev : [...prev, flavor],
+    );
+  }, []);
+  const removeFromBasket = useCallback((id: number) => {
+    setBasket((prev) => prev.filter((b) => b.id !== id));
+  }, []);
+  const clearBasket = useCallback(() => setBasket([]), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,6 +185,30 @@ export default function DiyPage() {
     return count;
   }, [selected, edgeMap]);
 
+  const basketIds = useMemo(() => new Set(basket.map((b) => b.id)), [basket]);
+
+  // 布局节点 + 篮子状态合成实际渲染节点（篮子变化时无需重跑布局）
+  const displayNodes = useMemo(
+    () =>
+      nodes.map((n) => ({
+        ...n,
+        data: {
+          ...n.data,
+          onAdd: addToBasket,
+          inBasket: basketIds.has(n.data.flavor.id),
+        },
+      })),
+    [nodes, addToBasket, basketIds],
+  );
+
+  function openChat() {
+    const center =
+      selected ??
+      (rootId !== null ? nodeMap.get(rootId) ?? null : null);
+    setChatNode(center);
+    setChatOpen(true);
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
@@ -274,7 +310,67 @@ export default function DiyPage() {
       ) : null}
 
       <div className="flex flex-col gap-4 lg:flex-row">
-        <aside className="w-full shrink-0 lg:w-64">
+        <aside className="flex w-full shrink-0 flex-col gap-3 lg:w-64">
+          <div className="rounded-md border">
+            <div className="flex items-center justify-between border-b px-3 py-2">
+              <span className="text-sm font-medium">
+                风味篮子（{basket.length}）
+              </span>
+              {basket.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={clearBasket}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  清空
+                </button>
+              ) : null}
+            </div>
+            {basket.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-muted-foreground">
+                点击图中风味右上角「+」加入
+              </p>
+            ) : (
+              <ul className="max-h-44 divide-y overflow-auto">
+                {basket.map((b) => (
+                  <li
+                    key={b.id}
+                    className="flex items-center gap-2 px-3 py-1.5 text-sm"
+                  >
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: categoryColor(b.category) }}
+                    />
+                    <span className="truncate font-medium">
+                      {b.name_zh ?? b.name}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {b.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`移除 ${b.name_zh ?? b.name}`}
+                      onClick={() => removeFromBasket(b.id)}
+                      className="ml-auto shrink-0 text-muted-foreground hover:text-destructive"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="border-t px-3 py-2">
+              <Button
+                size="sm"
+                className="w-full"
+                onClick={openChat}
+                disabled={basket.length === 0}
+              >
+                和 AI 讨论
+              </Button>
+            </div>
+          </div>
+
           <div className="max-h-[520px] overflow-auto rounded-md border">
             {loading ? (
               <p className="p-4 text-sm text-muted-foreground">加载中…</p>
@@ -320,7 +416,7 @@ export default function DiyPage() {
           ) : (
             <ReactFlow
               key={layoutVersion}
-              nodes={nodes}
+              nodes={displayNodes}
               edges={edges}
               nodeTypes={nodeTypes}
               onNodeClick={(_, node) => onNodeClick(Number(node.id))}
@@ -337,10 +433,7 @@ export default function DiyPage() {
               node={selected}
               neighborCount={selectedNeighborCount}
               onClose={() => setSelected(null)}
-              onDiscuss={() => {
-                setChatNode(selected);
-                setChatOpen(true);
-              }}
+              onDiscuss={openChat}
             />
           ) : null}
         </div>
@@ -351,6 +444,9 @@ export default function DiyPage() {
           open={chatOpen}
           onOpenChange={setChatOpen}
           centerNode={chatNode}
+          basket={basket}
+          conversationId={conversationId}
+          onConversationId={setConversationId}
         />
       ) : null}
     </div>

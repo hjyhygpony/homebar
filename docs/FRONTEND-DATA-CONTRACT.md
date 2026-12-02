@@ -119,8 +119,10 @@ export interface KnowledgeSearchResponse {
 }
 
 export type DiyTaskStatus = "queued" | "running" | "done" | "failed";
+export type DiyTaskKind = "discuss" | "generate";
 export interface DiyTask {
   id: number; prompt: string; center_node_id: number | null;
+  kind: DiyTaskKind; conversation_id: number | null; parent_task_id: number | null;
   status: DiyTaskStatus; result_json: string | null; error: string | null;
   cost_usd: number | null; attempts: number; applied_cocktail_id: number | null;
   created_at: string; updated_at: string;
@@ -133,6 +135,13 @@ export interface DiyRecipe {
   name: string; reasoning: string; ingredients: DiyRecipeIngredient[];
   steps: string; sweet_sour: number; richness: number; alcohol_perception: number;
   abv: number | null; sources: string[];
+}
+// kind=discuss 的 result_json 解析为 DiyDiscussion
+export interface DiySuggestion { title: string; description: string; }
+export interface DiySimilarCocktail { name: string; structure: string; why: string; }
+export interface DiyDiscussion {
+  reply: string; suggestions: DiySuggestion[];
+  similar_cocktails: DiySimilarCocktail[]; sources: string[];
 }
 ```
 
@@ -173,7 +182,8 @@ getFlavorNeighbors(id: number, depth?: 1 | 2): Promise<FlavorNeighbors>
 searchKnowledge(query: string, limit?: number): Promise<KnowledgeSearchResponse>
 
 // diy.ts
-createDiyTask(prompt: string, center_node_id?: number): Promise<DiyTask>
+createDiyTask(input: { prompt: string; center_node_id?: number; kind?: DiyTaskKind; conversation_id?: number; parent_task_id?: number }): Promise<DiyTask>
 getDiyTask(id: number): Promise<DiyTask>
+getDiyTasksByConversation(conversationId: number): Promise<DiyTask[]>
 applyDiyTask(id: number): Promise<CocktailDetail>
 ```

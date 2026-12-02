@@ -119,13 +119,17 @@ KnowledgeSearchItem:
 ## DIY 任务 DiyTask
 
 DiyTask:
-{ "id":1, "prompt":"…", "center_node_id":15, "status":"queued", "result_json":null, "error":null, "cost_usd":null, "attempts":0, "applied_cocktail_id":null, "created_at":"…", "updated_at":"…" }
+{ "id":1, "prompt":"…", "center_node_id":15, "kind":"generate", "conversation_id":null, "parent_task_id":null, "status":"queued", "result_json":null, "error":null, "cost_usd":null, "attempts":0, "applied_cocktail_id":null, "created_at":"…", "updated_at":"…" }
 
 - status: queued | running | done | failed
-- POST /api/diy/tasks body { "prompt":"…", "center_node_id":15 } → DiyTask
+- kind: discuss | generate（默认 generate）
+- conversation_id: 可空，同一对话轮次共享；parent_task_id: 可空，追加上一轮任务
+- POST /api/diy/tasks body { "prompt":"…", "center_node_id":15, "kind":"discuss", "conversation_id":null, "parent_task_id":null } → DiyTask
   - prompt 非空；center_node_id 可选（风味起点，须存在）
+  - kind 可选，默认 generate；kind=discuss 且未给 conversation_id 时，后端把该任务 id 回填为 conversation_id（= 新对话起点）
 - GET /api/diy/tasks/{id} → DiyTask
-- GET /api/diy/tasks?status=queued&limit=5 → { "items":[DiyTask] }（worker 拉取）
+- GET /api/diy/tasks?status=queued&limit=5 → { "items":[DiyTask] }（worker 拉取；limit ≤ 100）
+- GET /api/diy/tasks?conversation_id=7 → { "items":[DiyTask] }（该对话历史，按 id 升序；前端恢复对话）
 - PATCH /api/diy/tasks/{id} body { status?, result_json?, error?, cost_usd?, attempts? } → DiyTask（worker 回写）
 - POST /api/diy/tasks/{id}/apply → CocktailDetail（把 result_json 的配方写入酒单）
   - 材料按 name 精确匹配已有 Ingredient；不存在则创建（category 由 LLM 给出，无法映射时默认 garnish_other）
@@ -134,7 +138,9 @@ DiyTask:
 
 配方 JSON Schema（worker 传给 claude --json-schema）：见 apps/api/scripts/agent_worker.py 的 RECIPE_SCHEMA；sweet_sour / richness / alcohol_perception ∈ [0,10]，sources 必须引用检索片段或图谱关系。
 
-worker：apps/api/scripts/agent_worker.py（--once / --poll N / --base-url），调用 claude CLI（sonnet + bare + json-schema + max-budget-usd 0.1），单次约 $0.002–0.004，cost_usd 取自 total_cost_usd。
+讨论 JSON Schema（kind=discuss）：见 agent_worker.py 的 DISCUSS_SCHEMA；reply（中文搭配思路）/ suggestions[{title,description}] / similar_cocktails[{name,structure,why}] / sources[]。
+
+worker：apps/api/scripts/agent_worker.py（--once / --poll N / --base-url），调用 claude CLI（sonnet + bare + json-schema + max-budget-usd 0.1），单次约 $0.002–0.004，cost_usd 取自 total_cost_usd。worker 按 kind 分支：discuss 用讨论 schema+prompt（带对话历史、篮子风味、RAG、图谱邻居），generate 用配方 schema+prompt；两者都对 sources 做知识库书名白名单后处理。
 
 ## 变更记录
 - v1.3（Ticket v1-e 起）：新增 DIY 任务 DiyTask 及 /api/diy/* 接口（AI 配方生成 + 入库）。
