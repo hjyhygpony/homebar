@@ -26,8 +26,9 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8001"
-MAX_BUDGET_USD = "0.1"
+MAX_BUDGET_USD = "0.25"
 CLAUDE_TIMEOUT = 180
+MAX_HISTORY_TASKS = 6  # 历史只取最近 6 条任务（约 3 轮对话），控制多轮成本
 
 # 知识库 6 本书：动态读取失败时的兜底白名单（sources 只允许引用这些书）
 KNOWLEDGE_BOOKS_FALLBACK = [
@@ -167,9 +168,18 @@ def fetch_conversation(api: ApiClient, conversation_id: int) -> list[dict]:
     return res.get("items", [])
 
 
+def _truncate(text: str, limit: int) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def build_history_text(tasks: list[dict], exclude_id: int) -> str:
-    """把同一对话的历史任务拼成多轮上下文文本（排除当前任务）。"""
-    lines: list[str] = []
+    """最近的对话上下文（最多 MAX_HISTORY_TASKS 条），压缩后拼接以控制多轮成本。
+
+    discuss 仅保留 reply（截断 200 字），generate 仅保留配方名 + 材料名列表
+    （截断 150 字）；不拼接完整 suggestions / similar_cocktails / sources。
+    """
+    eligible: list[tuple[dict, dict]] = []
     for t in tasks:
         if t.get("id") == exclude_id:
             continue
@@ -179,19 +189,25 @@ def build_history_text(tasks: list[dict], exclude_id: int) -> str:
             r = json.loads(t["result_json"])
         except (json.JSONDecodeError, TypeError):
             continue
+        if not isinstance(r, dict):
+            continue
+        eligible.append((t, r))
+    eligible = eligible[-MAX_HISTORY_TASKS:]
+
+    lines: list[str] = []
+    for t, r in eligible:
         tid = t.get("id")
+        lines.append(f"【轮次 {tid} · 用户】{t.get('prompt', '')}")
         if t.get("kind", "generate") == "discuss":
-            lines.append(f"【轮次 {tid} · 用户】{t.get('prompt', '')}")
-            lines.append(f"【轮次 {tid} · 助手】{r.get('reply', '')}")
-            for s in r.get("suggestions") or []:
-                lines.append(f"  - 方向建议：{s.get('title', '')}：{s.get('description', '')}")
-            for c in r.get("similar_cocktails") or []:
-                lines.append(f"  - 类似经典：{c.get('name', '')}（{c.get('structure', '')}）")
+            lines.append(f"【轮次 {tid} · 助手】{_truncate(r.get('reply', ''), 200)}")
         else:
-            lines.append(f"【轮次 {tid} · 用户】{t.get('prompt', '')}")
-            lines.append(
-                f"【轮次 {tid} · 助手（生成配方）】{r.get('name', '')}：{r.get('reasoning', '')}"
+            names = "、".join(
+                ing.get("name", "")
+                for ing in (r.get("ingredients") or [])
+                if isinstance(ing, dict) and ing.get("name")
             )
+            summary = f"{r.get('name', '')}：{names}"
+            lines.append(f"【轮次 {tid} · 助手（配方）】{_truncate(summary, 150)}")
     return "\n".join(lines)
 
 
