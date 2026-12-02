@@ -50,6 +50,38 @@ export function categoryLabel(category: string | null): string {
   return FLAVOR_CATEGORY_LABELS[category] ?? category;
 }
 
+// 调酒向分组：默认只展示「调酒核心」，其余为「可选食材 / 烹饪向」。
+export const CORE_DRINKING_CATEGORIES = [
+  "Fresh Fruity",
+  "Berry & Bush",
+  "Floral Fruity",
+  "Citrusy",
+  "Creamy Fruity",
+  "Spicy",
+  "Roasted",
+] as const;
+
+export const OPTIONAL_INGREDIENT_CATEGORIES = [
+  "Green & Grassy",
+  "Earthy",
+  "Woodland",
+  "Sulfurous",
+] as const;
+
+export const CULINARY_CATEGORIES = [
+  "Meaty",
+  "Cheesy",
+  "Marine",
+  "Mustardy",
+  "Brine & Salt",
+] as const;
+
+const CORE_DRINKING_SET = new Set<string>(CORE_DRINKING_CATEGORIES);
+
+export function isCoreDrinkingCategory(category: string | null): boolean {
+  return !!category && CORE_DRINKING_SET.has(category);
+}
+
 const SPACING = 110; // px arc between adjacent nodes in a ring
 const RING_GAP = 280; // px between consecutive rings
 const RING_MIN = 260; // minimum ring radius

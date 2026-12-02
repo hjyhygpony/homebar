@@ -24,6 +24,7 @@ import {
   categoryLabel,
   computeFlavorLayout,
   edgeKey,
+  isCoreDrinkingCategory,
   type FlavorGraphNode,
 } from "@/components/diy/flavor-layout";
 
@@ -35,6 +36,7 @@ export default function DiyPage() {
   const [allNodes, setAllNodes] = useState<FlavorNode[]>([]);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<string>(ALL);
+  const [showAll, setShowAll] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,17 +104,29 @@ export default function DiyPage() {
     return [...set].sort();
   }, [allNodes]);
 
+  const legendCategories = useMemo(
+    () => (showAll ? categories : categories.filter(isCoreDrinkingCategory)),
+    [categories, showAll],
+  );
+
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
     return allNodes.filter((n) => {
       if (category !== ALL && n.category !== category) return false;
-      if (!term) return true;
-      return (
-        n.name.toLowerCase().includes(term) ||
-        (n.name_zh ?? "").toLowerCase().includes(term)
-      );
+      // 搜索覆盖全部节点：有搜索词时不受分组过滤影响，牛肉等也能找到
+      if (term) {
+        return (
+          n.name.toLowerCase().includes(term) ||
+          (n.name_zh ?? "").toLowerCase().includes(term)
+        );
+      }
+      // 无搜索词时：默认只看「调酒核心」；显示全部或已选具体类别时不过滤
+      if (!showAll && category === ALL && !isCoreDrinkingCategory(n.category)) {
+        return false;
+      }
+      return true;
     });
-  }, [allNodes, q, category]);
+  }, [allNodes, q, category, showAll]);
 
   function applyGraph(
     nextNodeMap: Map<number, FlavorNode>,
@@ -186,6 +200,14 @@ export default function DiyPage() {
     setEdges([]);
     setSelected(null);
     setLayoutVersion((v) => v + 1);
+  }
+
+  function toggleShowAll() {
+    // 收起到「只看调酒核心」时，若当前类别是烹饪向则重置为全部，避免列表空
+    if (showAll && category !== ALL && !isCoreDrinkingCategory(category)) {
+      setCategory(ALL);
+    }
+    setShowAll((prev) => !prev);
   }
 
   const nameOf = useMemo(() => {
@@ -294,18 +316,21 @@ export default function DiyPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>全部类别</SelectItem>
-            {categories.map((c) => (
+            {legendCategories.map((c) => (
               <SelectItem key={c} value={c}>
                 {categoryLabel(c)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        <Button variant="outline" size="sm" onClick={toggleShowAll}>
+          {showAll ? "只看调酒核心" : "显示全部风味"}
+        </Button>
       </div>
 
-      {categories.length > 0 ? (
+      {legendCategories.length > 0 ? (
         <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-          {categories.map((c) => (
+          {legendCategories.map((c) => (
             <span
               key={c}
               className="flex items-center gap-1.5 text-xs text-muted-foreground"
