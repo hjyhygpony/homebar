@@ -103,9 +103,16 @@ export interface FlavorNode {
   id: number; name: string; name_zh: string | null;
   category: string | null; description: string | null;
 }
+export interface FlavorNodeCreate {
+  name: string; name_zh?: string | null; category?: string | null;
+}
 export interface FlavorEdge {
   id: number; source_id: number; target_id: number;
   strength: number; source_ref: string; note: string | null;
+}
+export interface FlavorEdgeCreate {
+  source_id: number; target_id: number;
+  strength?: number; note?: string | null;
 }
 export interface FlavorNeighbors {
   nodes: FlavorNode[]; edges: FlavorEdge[];
@@ -177,6 +184,8 @@ getMeta(): Promise<Meta>
 listFlavorNodes(params?: { q?: string; category?: string }): Promise<{ items: FlavorNode[] }>
 getFlavorNode(id: number): Promise<FlavorNode>
 getFlavorNeighbors(id: number, depth?: 1 | 2): Promise<FlavorNeighbors>
+createFlavorNode(payload: FlavorNodeCreate): Promise<FlavorNode>
+createFlavorEdge(payload: FlavorEdgeCreate): Promise<FlavorEdge>
 
 // knowledge.ts
 searchKnowledge(query: string, limit?: number): Promise<KnowledgeSearchResponse>

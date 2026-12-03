@@ -1,8 +1,15 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .models import Category, DiyTaskKind, DiyTaskStatus, Source, Template
+from .models import (
+    FLAVOR_CATEGORIES,
+    Category,
+    DiyTaskKind,
+    DiyTaskStatus,
+    Source,
+    Template,
+)
 
 
 class IngredientBase(BaseModel):
@@ -185,6 +192,42 @@ class FlavorNodeOut(BaseModel):
     name_zh: str | None
     category: str | None
     description: str | None
+
+
+class FlavorNodeCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    name_zh: str | None = Field(default=None, max_length=255)
+    category: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("风味名不能为空")
+        return stripped
+
+    @field_validator("name_zh")
+    @classmethod
+    def _normalize_name_zh(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None
+
+    @field_validator("category")
+    @classmethod
+    def _check_category(cls, value: str | None) -> str | None:
+        if value is not None and value not in FLAVOR_CATEGORIES:
+            raise ValueError("分类必须是 16 个风味类别之一")
+        return value
+
+
+class FlavorEdgeCreate(BaseModel):
+    source_id: int
+    target_id: int
+    strength: int = Field(default=1, ge=1)
+    note: str | None = None
 
 
 class FlavorNodeList(BaseModel):

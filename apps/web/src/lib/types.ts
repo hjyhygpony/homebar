@@ -171,6 +171,19 @@ export interface FlavorNode {
   description: string | null;
 }
 
+export interface FlavorNodeCreate {
+  name: string;
+  name_zh?: string | null;
+  category?: string | null;
+}
+
+export interface FlavorEdgeCreate {
+  source_id: number;
+  target_id: number;
+  strength?: number;
+  note?: string | null;
+}
+
 export interface FlavorEdge {
   id: number;
   source_id: number;

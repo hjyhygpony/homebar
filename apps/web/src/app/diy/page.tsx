@@ -19,6 +19,7 @@ import {
 import { FlavorNodeComponent } from "@/components/diy/flavor-node";
 import { NodeDetailPanel } from "@/components/diy/node-detail-panel";
 import { DiyChatDialog } from "@/components/diy/diy-chat-dialog";
+import { AddFlavorDialog } from "@/components/diy/add-flavor-dialog";
 import {
   categoryColor,
   categoryLabel,
@@ -51,6 +52,7 @@ export default function DiyPage() {
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [chatNode, setChatNode] = useState<FlavorNode | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [basket, setBasket] = useState<FlavorNode[]>([]);
   const [conversationId, setConversationId] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
@@ -249,6 +251,20 @@ export default function DiyPage() {
     setChatOpen(true);
   }
 
+  // 自动挂接对象：图谱当前的根节点（保证重新聚焦根时新节点位于第 1 层可见）
+  const addCenter = rootId !== null ? nodeMap.get(rootId) ?? null : null;
+
+  // 新风味创建后刷新列表；若已有中心则把新节点挂到中心下并重绘图谱
+  async function handleFlavorCreated(node: FlavorNode) {
+    const res = await listFlavorNodes();
+    setAllNodes(res.items);
+    if (rootId !== null) {
+      await centerOn(rootId);
+    } else {
+      await centerOn(node.id, true);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
@@ -325,6 +341,9 @@ export default function DiyPage() {
         </Select>
         <Button variant="outline" size="sm" onClick={toggleShowAll}>
           {showAll ? "只看调酒核心" : "显示全部风味"}
+        </Button>
+        <Button size="sm" onClick={() => setAddOpen(true)}>
+          添加风味
         </Button>
       </div>
 
@@ -481,6 +500,15 @@ export default function DiyPage() {
           ) : null}
         </div>
       </div>
+
+      {addOpen ? (
+        <AddFlavorDialog
+          open
+          onOpenChange={setAddOpen}
+          centerNode={addCenter}
+          onCreated={handleFlavorCreated}
+        />
+      ) : null}
 
       {chatOpen ? (
         <DiyChatDialog

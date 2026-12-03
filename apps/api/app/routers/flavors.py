@@ -4,9 +4,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
 from ..models import FlavorEdge, FlavorNode
-from ..schemas import FlavorNeighbors, FlavorNodeList, FlavorNodeOut
+from ..schemas import (
+    FlavorEdgeCreate,
+    FlavorEdgeOut,
+    FlavorNeighbors,
+    FlavorNodeCreate,
+    FlavorNodeList,
+    FlavorNodeOut,
+)
 
 router = APIRouter(prefix="/flavors", tags=["flavors"])
+
+
+@router.post("/nodes", response_model=FlavorNodeOut, status_code=201)
+async def create_flavor_node(
+    payload: FlavorNodeCreate, db: AsyncSession = Depends(get_db)
+):
+    exists = await db.scalar(
+        select(FlavorNode).where(FlavorNode.name == payload.name)
+    )
+    if exists is not None:
+        raise HTTPException(status_code=409, detail="风味名已存在")
+    node = FlavorNode(**payload.model_dump())
+    db.add(node)
+    await db.commit()
+    await db.refresh(node)
+    return node
 
 
 @router.get("/nodes", response_model=FlavorNodeList)
@@ -71,3 +94,38 @@ async def get_flavor_neighbors(
     nodes = sorted(nodes, key=lambda n: n.id)
     edges = sorted(edge_by_id.values(), key=lambda e: e.id)
     return {"nodes": nodes, "edges": edges}
+
+
+@router.post("/edges", response_model=FlavorEdgeOut, status_code=201)
+async def create_flavor_edge(
+    payload: FlavorEdgeCreate, db: AsyncSession = Depends(get_db)
+):
+    if payload.source_id == payload.target_id:
+        raise HTTPException(status_code=400, detail="不能连接风味节点自身")
+
+    for node_id in (payload.source_id, payload.target_id):
+        if await db.get(FlavorNode, node_id) is None:
+            raise HTTPException(status_code=404, detail=f"风味节点 {node_id} 不存在")
+
+    # 边无向：统一按 source_id < target_id 存储，避免同一对节点重复
+    source_id, target_id = sorted((payload.source_id, payload.target_id))
+    exists = await db.scalar(
+        select(FlavorEdge).where(
+            FlavorEdge.source_id == source_id,
+            FlavorEdge.target_id == target_id,
+        )
+    )
+    if exists is not None:
+        raise HTTPException(status_code=409, detail="这两个风味已存在关系")
+
+    edge = FlavorEdge(
+        source_id=source_id,
+        target_id=target_id,
+        strength=payload.strength,
+        note=payload.note,
+        source_ref="manual",
+    )
+    db.add(edge)
+    await db.commit()
+    await db.refresh(edge)
+    return edge

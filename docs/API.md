@@ -97,6 +97,15 @@ FlavorEdge:
   - depth=1：直接邻居；depth=2：两跳（供扩散图使用）；depth 仅 1 或 2，默认 1
   - nodes 含中心节点及 depth 跳内的邻居（按 id 升序）
   - edges 为沿 BFS 从中心访问到的边（去重，按 id 升序）
+- POST /api/flavors/nodes → 201 + FlavorNode
+  - body: `{ "name":"Kiwi", "name_zh":"奇异果", "category":"Fresh Fruity" }`
+  - name 必填（首尾空白会去掉）且唯一，重复返回 409「风味名已存在」；name_zh / category 可空
+  - category 必须是下方 16 个风味类别之一，否则 422
+- POST /api/flavors/edges → 201 + FlavorEdge
+  - body: `{ "source_id":1, "target_id":2, "strength":1, "note":null }`
+  - 校验两节点均存在（缺失返回 404），source_id 不能等于 target_id（否则 400）
+  - 边无向，按 source_id < target_id 规范化存储；同一对节点重复建边返回 409「这两个风味已存在关系」
+  - source_ref 固定为 "manual"
 
 - category：16 个风味类别（Roasted / Meaty / Cheesy / Earthy / Mustardy / Sulfurous / Marine / Brine & Salt / Green & Grassy / Spicy / Woodland / Fresh Fruity / Creamy Fruity / Citrusy / Berry & Bush / Floral Fruity），可空
 - name_zh：食材中文名（可空）；description / note：暂为 null

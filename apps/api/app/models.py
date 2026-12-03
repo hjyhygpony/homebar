@@ -138,6 +138,26 @@ class Menu(Base):
     )
 
 
+FLAVOR_CATEGORIES: tuple[str, ...] = (
+    "Roasted",
+    "Meaty",
+    "Cheesy",
+    "Earthy",
+    "Mustardy",
+    "Sulfurous",
+    "Marine",
+    "Brine & Salt",
+    "Green & Grassy",
+    "Spicy",
+    "Woodland",
+    "Fresh Fruity",
+    "Creamy Fruity",
+    "Citrusy",
+    "Berry & Bush",
+    "Floral Fruity",
+)
+
+
 class FlavorNode(Base):
     __tablename__ = "flavor_nodes"
 
